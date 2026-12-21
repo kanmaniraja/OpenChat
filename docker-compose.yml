@@ -1,0 +1,57 @@
+name: openchat
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openchat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openchat}
+      POSTGRES_DB: ${POSTGRES_DB:-openchat}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      # $$ escapes compose interpolation; vars are resolved inside the container
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    # host.docker.internal is needed on Linux so the container can reach an
+    # Ollama (or any LLM server) running on the Docker host. Docker Desktop
+    # provides it out of the box; extra_hosts makes Linux work too.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-openchat}:${POSTGRES_PASSWORD:-openchat}@postgres:5432/${POSTGRES_DB:-openchat}?schema=public
+      PORT: 3001
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      UPLOAD_DIR: /uploads
+    volumes:
+      - uploads:/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-3001}:3001"
+
+  client:
+    build: ./client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "${CLIENT_PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  uploads:

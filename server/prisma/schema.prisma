@@ -1,0 +1,117 @@
+// OpenChat database schema (Prisma ORM 7).
+//
+// - Generator is the new "prisma-client" provider: output path is REQUIRED and
+//   the client is generated as TypeScript into src/generated/prisma (gitignored).
+//   Import it as `./generated/prisma/client` (see src/db.ts).
+// - The datasource URL is NOT declared here; Prisma 7 reads it from
+//   prisma.config.ts (CLI) and from the driver adapter at runtime (src/db.ts).
+// - After changing this schema run: npm run db:generate && npm run db:push
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProviderType {
+  openai
+  anthropic
+  google
+  ollama
+  openai_compatible // API-facing name is "openai-compatible"; enum values cannot contain dashes
+}
+
+enum SearchProvider {
+  tavily
+  brave
+  searxng
+  duckduckgo
+}
+
+enum AttachmentKind {
+  text // .txt/.md/.csv/.json/source code/.pdf — extracted text kept in `content`
+  image // .png/.jpg/.jpeg/.webp — original bytes on the uploads volume
+}
+
+/// Singleton row (id = "main") holding the web-search configuration.
+model SearchConfig {
+  id         String         @id @default("main")
+  provider   SearchProvider @default(tavily)
+  apiKey     String? // AES-256-GCM encrypted (enc:v1:...) when ENCRYPTION_KEY is set
+  baseUrl    String? // self-hosted SearXNG (or proxy) override
+  maxResults Int            @default(5)
+  updatedAt  DateTime       @updatedAt
+}
+
+/// Optional single default user for now - auth is not wired up yet.
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id           String   @id @default(cuid())
+  title        String   @default("New chat")
+  provider     String
+  providerId   String?
+  model        String
+  systemPrompt String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  messages Message[]
+
+  @@index([updatedAt])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String // "user" | "assistant" | "system" | "tool"
+  content        String
+  searchSources  Json?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  Attachment[]
+
+  @@index([conversationId])
+}
+
+/// Uploaded file attached to a user message. Text-ish files (incl. PDFs) keep
+/// their extracted text in `content`; images keep the original bytes on the
+/// uploads volume (path in `storageKey`) and are served via GET /api/files/:id.
+model Attachment {
+  id         String         @id
+  messageId  String?
+  filename   String
+  mimeType   String
+  size       Int
+  kind       AttachmentKind
+  content    String? // extracted text for text/pdf attachments
+  storageKey String? // relative path under UPLOAD_DIR (images only)
+  createdAt  DateTime       @default(now())
+
+  message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
+
+model ProviderConfig {
+  id           String       @id @default(cuid())
+  name         String       @unique
+  type         ProviderType
+  baseUrl      String?
+  apiKey       String? // AES-256-GCM encrypted (enc:v1:...) when ENCRYPTION_KEY is set
+  defaultModel String?
+  models       Json? // cached model ids, refreshed by POST /api/providers/:id/test
+  isEnabled    Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}

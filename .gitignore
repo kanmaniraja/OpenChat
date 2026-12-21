@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+
+# Environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Prisma generated client (regenerated via `npm run db:generate`)
+server/src/generated/
+
+# Browser smoke test artifacts (scripts/browser-smoke.mjs)
+.smoke/
+.smoke-providers/
+
+# Runtime uploads (bare-metal UPLOAD_DIR default: server/uploads)
+uploads/
+
+# Misc
+.DS_Store
+*.log
+npm-debug.log*

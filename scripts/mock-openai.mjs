@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+/**
+ * Mock OpenAI-compatible API server for end-to-end testing — no API keys needed.
+ *
+ * Implements the two endpoints OpenChat's openai / openai_compatible adapters use:
+ *   GET  /v1/models              -> { data: [{ id }, ...] }
+ *   POST /v1/chat/completions   -> SSE stream of chat.completion.chunk deltas
+ *
+ * Auth: every request must send `Authorization: Bearer <MOCK_API_KEY>`
+ * (default "sk-mock-1234567890abcd"); anything else gets a 401, which lets
+ * the E2E test prove the server encrypts/decrypts keys correctly.
+ *
+ * Usage: MOCK_PORT=4098 MOCK_API_KEY=sk-… node scripts/mock-openai.mjs
+ */
+import { createServer } from "node:http";
+
+const PORT = Number(process.env.MOCK_PORT ?? 4098);
+const API_KEY = process.env.MOCK_API_KEY ?? "sk-mock-1234567890abcd";
+const MODELS = ["mock-large", "mock-small", "mock-embed"];
+/** Last POST /v1/chat/completions body, for /debug/last-chat-request. */
+let lastChatRequest = null;
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { "content-type": "application/json", ...headers });
+  res.end(typeof body === "string" ? body : JSON.stringify(body));
+}
+
+const server = createServer((req, res) => {
+  const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
+
+  if (req.method === "GET" && url.pathname === "/v1/models") {
+    if (req.headers.authorization !== `Bearer ${API_KEY}`) {
+      send(res, 401, { error: { message: "Invalid API key" } });
+      return;
+    }
+    send(res, 200, { object: "list", data: MODELS.map((id) => ({ id, object: "model" })) });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/debug/last-chat-request") {
+    // E2E assertion hook: the last /v1/chat/completions body we received.
+    send(res, 200, lastChatRequest ?? {});
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
+    if (req.headers.authorization !== `Bearer ${API_KEY}`) {
+      send(res, 401, { error: { message: "Invalid API key" } });
+      return;
+    }
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => {
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        send(res, 400, { error: { message: "bad json" } });
+        return;
+      }
+      lastChatRequest = parsed;
+      // User content may be a string or an array of content parts
+      // (multimodal); echo the text of the last user message.
+      const lastUser = [...(parsed.messages ?? [])]
+        .reverse()
+        .find((m) => m.role === "user");
+      const rawContent = lastUser?.content;
+      const text = Array.isArray(rawContent)
+        ? rawContent
+            .filter((part) => part?.type === "text")
+            .map((part) => part.text)
+            .join("")
+        : String(rawContent ?? "");
+      const reply = `echo:${text.slice(0, 200)}`;
+
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+        "connection": "keep-alive",
+      });
+
+      // Stream the reply word-by-word so abort behaviour is observable.
+      const tokens = reply.split(/(?<= )/);
+      let index = 0;
+      let closed = false;
+      // Node fires IncomingMessage "close" once the request body is read —
+      // that is NOT a disconnect. res "close" with writableEnded=false is.
+      res.on("close", () => {
+        if (!res.writableEnded) closed = true;
+      });
+
+      const timer = setInterval(() => {
+        if (closed) {
+          clearInterval(timer);
+          res.end();
+          return;
+        }
+        if (index >= tokens.length) {
+          res.write(`data: ${JSON.stringify({
+            choices: [{ delta: {}, finish_reason: "stop" }],
+          })}\n\n`);
+          res.write("data: [DONE]\n\n");
+          clearInterval(timer);
+          res.end();
+          return;
+        }
+        const token = tokens[index++];
+        res.write(`data: ${JSON.stringify({
+          choices: [{ delta: { content: token } }],
+        })}\n\n`);
+      }, 15);
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/search") {
+    // Fake Tavily-style search API (used by the web-search E2E checks).
+    // Any bearer key is accepted; results echo the query so tests can assert.
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => {
+      let query = "";
+      let maxResults = 5;
+      try {
+        const parsed = JSON.parse(raw);
+        query = String(parsed.query ?? "");
+        maxResults = Number(parsed.max_results) || 5;
+      } catch {
+        /* tolerate; return empty results */
+      }
+      const count = Math.max(0, Math.min(maxResults, 20));
+      const results = Array.from({ length: count }, (_, i) => ({
+        title: `Mock result ${i + 1} for: ${query}`,
+        url: `https://example.com/${i + 1}`,
+        content: `Snippet ${i + 1} about "${query}"`,
+      }));
+      send(res, 200, { query, results });
+    });
+    return;
+  }
+
+  if (
+    req.method === "GET" &&
+    url.pathname === "/models"
+  ) {
+    // LM Studio quirk emulation (lmstudio-bug-tracker#618): its server
+    // answers unknown paths with HTTP 200 + an error JSON body instead of
+    // 404 ("Unexpected endpoint or method... Returning 200 anyway" in its
+    // logs). Lets the E2E suite prove the adapter's missing-/v1 auto-heal.
+    send(res, 200, {
+      error: `Unexpected endpoint or method. (${req.method} ${url.pathname})`,
+    });
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname === "/chat/completions"
+  ) {
+    // Same quirk as GET /models above.
+    send(res, 200, {
+      error: `Unexpected endpoint or method. (${req.method} ${url.pathname})`,
+    });
+    return;
+  }
+
+  send(res, 404, { error: { message: "not found" } });
+});
+
+server.listen(PORT, () => {
+  console.log(`[mock-openai] listening on http://localhost:${PORT}/v1`);
+});

@@ -1,0 +1,31 @@
+{
+  "name": "openchat",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OpenChat - self-hosted LibreChat-style AI chat (React + Express + Prisma/PostgreSQL)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "db:generate": "npm run db:generate -w server",
+    "db:push": "npm run db:push -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:studio": "npm run db:studio -w server",
+    "smoke:client": "node scripts/browser-smoke.mjs \"${CHROME_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}\" .smoke/profile .smoke \"${SMOKE_URL:-http://localhost:8080/}\"",
+    "verify:providers": "node scripts/verify-providers.mjs",
+    "smoke:providers": "node scripts/smoke-providers.mjs \"${CHROME_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}\"",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
