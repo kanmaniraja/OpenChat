@@ -2,7 +2,7 @@
   "name": "openchat",
   "private": true,
   "version": "0.1.0",
-  "description": "OpenChat - self-hosted LibreChat-style AI chat (React + Express + Prisma/PostgreSQL)",
+  "description": "OpenChat - self-hosted multi-provider AI chat (React + Express + Prisma/PostgreSQL)",
   "type": "module",
   "engines": {
     "node": ">=20.19"

@@ -7,7 +7,7 @@
 
 ## System overview
 
-OpenChat is a self-hosted, LibreChat-style chat application for local and
+OpenChat is a self-hosted, multi-provider chat application for local and
 remote LLMs. It is an **npm workspaces monorepo** with two deployable
 services and one datastore:
 

@@ -1,8 +1,9 @@
 # OpenChat
 
-A self-hosted, LibreChat-style AI chat application: multi-provider LLM streaming,
-conversation persistence, web search with citations, and file attachments
-(including vision-capable images).
+A self-hosted, multi-provider AI chat application: LLM streaming from any
+OpenAI-compatible / Anthropic / Google / Ollama backend, conversation
+persistence, web search with citations, and file attachments (including
+vision-capable images).
 
 | Package | Stack |
 | --- | --- |

@@ -148,7 +148,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         return {
           ...c,
           persisted: action.persisted || c.persisted,
-          // First user message titles the conversation, LibreChat-style.
+          // First user message titles the conversation.
           title: hasUserMessage ? c.title : titleFromText(text),
           messages: [...c.messages, userMessage],
         };
