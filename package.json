@@ -22,6 +22,7 @@
     "smoke:client": "node scripts/browser-smoke.mjs \"${CHROME_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}\" .smoke/profile .smoke \"${SMOKE_URL:-http://localhost:8080/}\"",
     "verify:providers": "node scripts/verify-providers.mjs",
     "smoke:providers": "node scripts/smoke-providers.mjs \"${CHROME_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}\"",
+    "specs:check": "node scripts/check-specs.mjs",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   },

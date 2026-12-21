@@ -1,5 +1,38 @@
 # AGENTS.md
 
+## Spec-Driven Development rules (read first)
+
+The source of truth for what the system *is* lives in `/specs` (workflow +
+status tracker: `/specs/README.md`; foundation contracts:
+`specs/00-architecture.md`, `01-database-schema.md`, `02-api-contract.md`;
+per-feature contracts: `specs/features/*.md`). These rules bind every change:
+
+1. **Spec First Rule.** Before modifying `/client`, `/server`, or
+   `docker-compose.yml` for any non-trivial change, read the relevant
+   `/specs` file(s) first. If the change alters behavior, update the spec
+   before or alongside the code — never let code and specs drift. A spec that
+   disagrees with the code is a bug in the process; fix the doc in the same
+   commit, and bump the spec's Status if the contract changed.
+2. **Contract Compliance.** Do not invent undocumented API routes, SSE event
+   names, or Prisma fields. Propose changes in `specs/02-api-contract.md` or
+   `specs/01-database-schema.md` first (Draft → review → Approved), then
+   implement. New feature work starts from
+   `specs/templates/feature-spec.md` and gets a tracker row in
+   `/specs/README.md`.
+3. **Security Invariants.** Never expose raw API keys or password hashes in
+   responses (providers/search keys are AES-256-GCM at rest; reads expose only
+   masks). When Phase 7 auth lands, enforce `requireAuth` and
+   `where: { userId: req.user.id }` on all user-owned data, and keep rate
+   limiting on `/api/auth/login` + `/api/auth/register`. Until then the API
+   is single-tenant by design — do not half-wire auth.
+4. **Verification Gate.** After implementing a change, report which
+   Acceptance Criteria (AC IDs) from `/specs/features/*.md` pass and which
+   remain unverified. Every spec has a "Verification mapping" table — keep it
+   honest; ⬜ unverified is a valid answer, a wrong ✅ is not.
+5. **Commit Hygiene.** Use concise conventional commits tied to spec IDs, e.g.
+   `feat(chat): implement SSE abort handling [spec:03]`. Spec-only changes:
+   `docs(specs): ...`.
+
 ## Stack (pinned majors — verified 2026-12-21)
 
 npm workspaces monorepo: `client/` (React 19 + Vite 8 + TS + Tailwind 4 + lucide-react) and `server/` (Express 5 + TS + Prisma 7 + PostgreSQL). Node >= 20.19 required (Vite 8 / Prisma 7 engines).
