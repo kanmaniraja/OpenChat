@@ -40,7 +40,7 @@ Open **Settings → Providers**, then:
 | Provider | Type | Base URL | Key |
 | --- | --- | --- | --- |
 | **Ollama** (local) | Ollama | `http://host.docker.internal:11434` (default) | none |
-| **LM Studio** (local) | OpenAI-compatible | `http://host.docker.internal:1234/v1` | any non-empty string |
+| **LM Studio** (local) | OpenAI-compatible | `http://host.docker.internal:1234` — with or without `/v1`, both work | any non-empty string |
 | OpenAI | OpenAI | *(default)* | your key |
 | Anthropic | Anthropic | *(default)* | your key |
 | Google Gemini | Google | *(default)* | your key |
@@ -52,8 +52,11 @@ Notes:
   docker-compose.yml; Docker Desktop provides it automatically. Override with
   `OLLAMA_BASE_URL` if your Ollama lives elsewhere.
 - **LM Studio**: enable the local server (default port 1234) and allow CORS in
-  LM Studio's server settings. The type is *OpenAI-compatible*; the base URL
-  must include the `/v1` suffix.
+  LM Studio's server settings. The type is *OpenAI-compatible*. LM Studio
+  answers unknown paths with a confusing HTTP 200 + error body instead of a
+  404, so the server auto-heals a missing `/v1` — you can paste the base URL
+  with or without `/v1` (even the full `/chat/completions` endpoint) and it
+  works.
 - Click **Test** on a provider to verify connectivity and cache its model list —
   the header dropdown reads that cache.
 - Keys are encrypted at rest (AES-256-GCM) and only ever returned masked.
@@ -94,6 +97,7 @@ See [`.env.example`](./.env.example) for the annotated file. Summary:
 | `ENCRYPTION_KEY` | root `.env` / `server/.env` | Secret encrypting provider + search API keys at rest. Required to save any key. `openssl rand -hex 32` |
 | `DATABASE_URL` | `server/.env` | Postgres URL (bare-metal dev only; compose overrides the host) |
 | `PORT` | server | API port (default 3001) |
+| `UPLOAD_DIR` | server | Where image attachments are stored (bare-metal default `server/uploads`; compose: `/uploads` volume) |
 | `OLLAMA_BASE_URL` | either | Ollama address as seen by the server (compose default: `http://host.docker.internal:11434`) |
 | `OPENAI_BASE_URL` | either | Override the OpenAI endpoint (Azure/proxy) |
 | `CORS_ORIGIN` | either | Comma-separated allowlist; empty = allow all |
@@ -121,12 +125,24 @@ Uploaded images go to `server/uploads/` when running outside Docker
 | `npm run dev` | server (tsx watch) + client (Vite) concurrently |
 | `npm run build` / `npm run typecheck` | both workspaces |
 | `npm run db:generate` / `db:push` / `db:migrate` / `db:studio` | Prisma workflows |
-| `npm run verify:providers` | 43 API-level E2E checks (mock LLM + mock search, no Chrome) |
+| `npm run verify:providers` | 48 API-level E2E checks (mock LLM + mock search, no Chrome) |
 | `npm run smoke:providers` | full browser E2E against the compose stack (needs Chrome) |
 | `npm run smoke:client` | demo-mode UI E2E (needs Chrome) |
+| `npm run specs:check` | structural integrity check of the `/specs` tree |
 
 Browser scripts need Google Chrome (override with `CHROME_PATH`); they wipe
-their profile dirs per run and clean up after themselves.
+their profile dirs per run and clean up after themselves. All suites coexist
+with your real providers/conversations — they never delete or permanently
+disable user data.
+
+## Current limitations
+
+- **Single-user**: there is no auth yet — anyone with network access to the
+  API shares one workspace. Multi-user accounts + isolation are specced in
+  [`specs/features/07-auth-and-isolation.md`](./specs/features/07-auth-and-isolation.md).
+- **No conversation history sent to the model**: history is persisted and
+  browsable, but each LLM call only sees the system prompt + current message.
+  Context-window wiring is a planned phase (see the spec's Non-Goals).
 
 ## Layout
 
@@ -137,13 +153,15 @@ client/            React SPA (Vite); nginx.conf + Dockerfile for production serv
   src/lib/         store.ts (chat reducer + localStorage cache), api.ts, llm-free
                    demoStream.ts, markdown.tsx, providers.ts, hooks
 server/            Express API (ESM, NodeNext)
-  prisma/          schema.prisma (Conversation, Message, Attachment, ProviderConfig, SearchConfig)
+  prisma/          schema.prisma (Conversation, Message, Attachment, ProviderConfig, SearchConfig, User)
   src/routes/      chat, conversations, providers, settings (web search), files (uploads), health
   src/llm/         adapters.ts (OpenAI/Anthropic/Gemini/Ollama wire protocols),
                    search.ts (Tavily/Brave/SearXNG/DuckDuckGo), encrypt.ts, title.ts
-scripts/           mock-openai.mjs (fake LLM + fake Tavily), E2E suites
+scripts/           mock-openai.mjs (fake LLM + fake Tavily), E2E suites, check-specs.mjs
+specs/             spec-driven development: contracts + per-feature specs (see specs/README.md)
 docker-compose.yml postgres + server + client (+ pgdata & uploads volumes)
 ```
 
 Deeper architecture notes (ID strategy, Prisma 7 quirks, ESM gotchas) live in
-[AGENTS.md](./AGENTS.md).
+[AGENTS.md](./AGENTS.md); the behavioral contracts every change must satisfy
+live in [specs/](./specs/README.md).
