@@ -34,15 +34,15 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-lg border border-slate-800 bg-[#0d1117]">
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/60 px-3 py-1.5">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+    <div className="my-3 overflow-hidden rounded-xl border border-[#30363d] bg-code-bg">
+      <div className="flex items-center justify-between border-b border-[#30363d] bg-[#161b22] px-3 py-1.5">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-[#7d8590]">
           {language ?? "code"}
         </span>
         <button
           type="button"
           onClick={onCopy}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-[#7d8590] transition hover:bg-[#30363d] hover:text-[#e6edf3]"
           aria-label="Copy code"
         >
           {copied ? (
@@ -79,7 +79,7 @@ const mdComponents: Components = {
 /** Renders assistant message content as GitHub-flavored markdown. */
 export function Markdown({ content }: { content: string }) {
   return (
-    <div className="markdown text-sm">
+    <div className="markdown">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight]}

@@ -8,8 +8,8 @@ export interface Toast {
 }
 
 /**
- * Bottom-right toast stack. App owns the list (auto-dismiss + manual close);
- * used for background API failures that have no natural inline home
+ * Bottom-center toast stack. App owns the list (auto-dismiss + manual
+ * close); used for background API failures that have no natural inline home
  * (rename/delete/system-prompt sync errors).
  */
 export default function Toasts({
@@ -22,7 +22,7 @@ export default function Toasts({
   if (toasts.length === 0) return null;
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2"
+      className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2"
       aria-live="polite"
       aria-label="Notifications"
     >
@@ -31,10 +31,10 @@ export default function Toasts({
           key={toast.id}
           role={toast.kind === "error" ? "alert" : "status"}
           className={cx(
-            "pointer-events-auto flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shadow-lg",
+            "pointer-events-auto flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md transition",
             toast.kind === "error"
-              ? "border-rose-900/60 bg-rose-950/95 text-rose-200"
-              : "border-slate-700 bg-slate-900/95 text-slate-200",
+              ? "border-danger/30 bg-danger-soft/95 text-danger"
+              : "border-hairline bg-canvas/90 text-ink-soft",
           )}
         >
           <span className="min-w-0 flex-1 break-words">{toast.message}</span>
@@ -42,7 +42,7 @@ export default function Toasts({
             type="button"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
-            className="rounded p-0.5 text-slate-500 transition hover:text-slate-200"
+            className="rounded-full p-0.5 text-ink-faint transition hover:text-ink"
           >
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>

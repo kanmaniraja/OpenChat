@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Bot, Plus } from "lucide-react";
+import { Bot, Globe, MessageSquare, Paperclip, Sparkles } from "lucide-react";
 import ChatHeader, { type ModelGroup } from "./components/ChatHeader.js";
 import Composer, { type ComposerHandle } from "./components/Composer.js";
 import MessageList, { type MessageListHandle } from "./components/MessageList.js";
@@ -33,27 +33,75 @@ import { useHealth } from "./lib/useHealth.js";
 import { useMediaQuery } from "./lib/useMediaQuery.js";
 import { uid } from "./lib/utils.js";
 
-function EmptyState({ onNewChat }: { onNewChat: () => void }) {
+interface Suggestion {
+  icon: typeof Globe;
+  label: string;
+  text: string;
+  /** Highlights the composer's web-search toggle when a search is configured. */
+  webSearch?: boolean;
+}
+
+const SUGGESTIONS: Suggestion[] = [
+  {
+    icon: Globe,
+    label: "Search the web",
+    text: "Search the web for the latest developments in AI",
+    webSearch: true,
+  },
+  {
+    icon: Paperclip,
+    label: "Analyze a document",
+    text: "Summarize the document I attach",
+  },
+  {
+    icon: MessageSquare,
+    label: "Chat with a local model",
+    text: "Explain how local LLMs like Ollama and LM Studio work",
+  },
+  {
+    icon: Sparkles,
+    label: "Write something",
+    text: "Write a short poem about the sea",
+  },
+];
+
+function EmptyState({
+  onSuggestion,
+  searchReady,
+}: {
+  onSuggestion: (text: string, opts?: { webSearch?: boolean }) => void;
+  searchReady: boolean;
+}) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 ring-1 ring-slate-800">
-        <Bot className="h-7 w-7 text-emerald-400" aria-hidden />
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
+      <div
+        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent"
+        aria-hidden
+      >
+        <Bot className="h-6 w-6" aria-hidden />
       </div>
       <div>
-        <h2 className="font-medium text-slate-200">Welcome to OpenChat</h2>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+        <h2 className="text-lg font-semibold tracking-tight text-ink">
+          How can I help you today?
+        </h2>
+        <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
           Add a provider in Settings to chat with a real LLM — or start a chat
           to try the UI with the built-in demo responder.
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onNewChat}
-        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
-      >
-        <Plus className="h-4 w-4" aria-hidden />
-        New chat
-      </button>
+      <div className="grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+        {SUGGESTIONS.map((suggestion) => (
+          <button
+            key={suggestion.label}
+            type="button"
+            onClick={() => onSuggestion(suggestion.text, { webSearch: suggestion.webSearch })}
+            className="flex items-center gap-2.5 rounded-2xl border border-hairline px-4 py-3 text-left text-sm text-ink-soft transition hover:border-accent/40 hover:bg-accent-soft/40 hover:text-ink"
+          >
+            <suggestion.icon className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
+            <span className="min-w-0 truncate">{suggestion.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -526,6 +574,16 @@ export default function App() {
     requestAnimationFrame(() => composerRef.current?.focus());
   }, [isDesktop]);
 
+  /** Starter suggestion: fill the composer (and arm web search when relevant). */
+  const handleSuggestion = useCallback(
+    (text: string, opts?: { webSearch?: boolean }) => {
+      setDraft(text);
+      if (opts?.webSearch && searchReady) setWebSearchOn(true);
+      requestAnimationFrame(() => composerRef.current?.focus());
+    },
+    [searchReady],
+  );
+
   const handleSelect = useCallback(
     (id: string) => {
       dispatch({ type: "select", id });
@@ -595,7 +653,7 @@ export default function App() {
       : undefined;
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-slate-950 text-slate-100">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
       <Sidebar
         open={sidebarOpen}
         conversations={displayedConversations}
@@ -624,10 +682,11 @@ export default function App() {
           }}
           onEditSystemPrompt={() => setSystemPromptOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onNewChat={handleNewChat}
         />
 
         {providersError && (
-          <div className="border-b border-rose-900/60 bg-rose-950/40 px-4 py-1.5 text-center text-xs text-rose-300">
+          <div className="border-b border-danger/30 bg-danger-soft px-4 py-1.5 text-center text-xs text-danger">
             Could not load providers: {providersError}
           </div>
         )}
@@ -644,7 +703,7 @@ export default function App() {
             onRegenerate={regenerate}
           />
         ) : (
-          <EmptyState onNewChat={handleNewChat} />
+          <EmptyState onSuggestion={handleSuggestion} searchReady={searchReady} />
         )}
 
         <Composer

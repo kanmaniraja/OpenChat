@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Globe, Loader2 } from "lucide-react";
+import { Globe } from "lucide-react";
 import {
   getSearchSettings,
   saveSearchSettings,
@@ -41,7 +41,7 @@ const PROVIDERS: Array<{
 ];
 
 const inputClass =
-  "w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:border-emerald-500/50 focus:outline-none";
+  "w-full rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15";
 
 export default function WebSearchSection({
   onChanged,
@@ -139,9 +139,9 @@ export default function WebSearchSection({
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 px-1 py-2 text-xs text-slate-500">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-        Loading web search settings…
+      <div className="space-y-2 py-1" aria-label="Loading web search settings">
+        <div className="h-9 w-full animate-pulse rounded-xl bg-sidebar" />
+        <div className="h-9 w-2/3 animate-pulse rounded-xl bg-sidebar" />
       </div>
     );
   }
@@ -150,7 +150,7 @@ export default function WebSearchSection({
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-500">Provider</span>
+          <span className="mb-1 block text-xs text-ink-soft">Provider</span>
           <select
             value={provider}
             onChange={(event) => setProvider(event.target.value as SearchProviderName)}
@@ -165,7 +165,7 @@ export default function WebSearchSection({
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-500">
+          <span className="mb-1 block text-xs text-ink-soft">
             Max results (1-20)
           </span>
           <input
@@ -182,7 +182,7 @@ export default function WebSearchSection({
 
       {selected?.needsKey && (
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-500">
+          <span className="mb-1 block text-xs text-ink-soft">
             API key {hasKey && maskedKey ? `(stored: ${maskedKey})` : ""}
           </span>
           <input
@@ -198,7 +198,7 @@ export default function WebSearchSection({
       )}
 
       <label className="block">
-        <span className="mb-1 block text-xs text-slate-500">
+        <span className="mb-1 block text-xs text-ink-soft">
           Base URL{provider === "searxng" ? " (required for SearXNG)" : " (optional override)"}
         </span>
         <input
@@ -217,14 +217,14 @@ export default function WebSearchSection({
         />
       </label>
 
-      {selected && <p className="text-xs text-slate-500">{selected.hint}</p>}
+      {selected && <p className="text-xs text-ink-soft">{selected.hint}</p>}
 
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={save}
           disabled={saving}
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+          className="rounded-full bg-accent-solid px-3.5 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-solid-hover disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -232,7 +232,7 @@ export default function WebSearchSection({
           type="button"
           onClick={test}
           disabled={testing}
-          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
+          className="rounded-full border border-hairline px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-faint hover:text-ink disabled:opacity-50"
         >
           {testing ? "Testing…" : "Test search"}
         </button>
@@ -240,7 +240,7 @@ export default function WebSearchSection({
           <span
             className={cx(
               "min-w-0 flex-1 truncate text-xs",
-              status.ok ? "text-emerald-400" : "text-rose-400",
+              status.ok ? "text-emerald-600 dark:text-emerald-400" : "text-danger",
             )}
             title={status.text}
           >
@@ -249,7 +249,7 @@ export default function WebSearchSection({
         )}
       </div>
 
-      <p className="flex items-start gap-1.5 text-[11px] text-slate-600">
+      <p className="flex items-start gap-1.5 text-[11px] text-ink-faint">
         <Globe className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
         With web search enabled, each message is searched before replying and
         the assistant cites sources as [1], [2], … Click the globe in the

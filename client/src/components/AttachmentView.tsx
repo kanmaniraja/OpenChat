@@ -40,7 +40,7 @@ export default function AttachmentView({
               key={attachment.id}
               type="button"
               onClick={() => setLightbox(attachment)}
-              className="group/img relative overflow-hidden rounded-lg ring-1 ring-slate-700 transition hover:ring-emerald-500/50"
+              className="group/img relative overflow-hidden rounded-xl ring-1 ring-hairline transition hover:ring-accent/60"
               title={`${attachment.filename} (${formatBytes(attachment.size)}) — click to preview`}
               aria-label={`Preview ${attachment.filename}`}
             >
@@ -50,7 +50,7 @@ export default function AttachmentView({
                 loading="lazy"
                 className="h-20 w-20 object-cover"
               />
-              <span className="absolute inset-x-0 bottom-0 truncate bg-slate-950/70 px-1 text-[10px] text-slate-300">
+              <span className="absolute inset-x-0 bottom-0 truncate bg-[var(--oc-overlay)] px-1 text-[10px] text-white">
                 {attachment.filename}
               </span>
             </button>
@@ -61,15 +61,15 @@ export default function AttachmentView({
               target="_blank"
               rel="noopener noreferrer"
               className={cx(
-                "flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300",
-                "transition hover:border-slate-500 hover:text-white",
+                "flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-soft",
+                "transition hover:border-ink-faint hover:text-ink",
               )}
               title={`${attachment.filename} (${formatBytes(attachment.size)}) — open extracted text`}
             >
-              <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
+              <FileText className="h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
               <span className="max-w-40 truncate">{attachment.filename}</span>
-              <span className="text-slate-600">{formatBytes(attachment.size)}</span>
-              <ExternalLink className="h-3 w-3 shrink-0 text-slate-600" aria-hidden />
+              <span className="text-ink-faint">{formatBytes(attachment.size)}</span>
+              <ExternalLink className="h-3 w-3 shrink-0 text-ink-faint" aria-hidden />
             </a>
           ),
         )}
@@ -77,7 +77,7 @@ export default function AttachmentView({
 
       {lightbox && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           onClick={() => setLightbox(null)}
           role="dialog"
           aria-modal="true"
@@ -87,7 +87,7 @@ export default function AttachmentView({
             type="button"
             onClick={() => setLightbox(null)}
             aria-label="Close preview"
-            className="absolute right-4 top-4 rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="absolute right-4 top-4 rounded-full p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
@@ -95,7 +95,7 @@ export default function AttachmentView({
             <img
               src={attachmentUrl(lightbox.id)}
               alt={lightbox.filename}
-              className="max-h-[85vh] rounded-lg object-contain shadow-2xl"
+              className="max-h-[85vh] rounded-xl object-contain shadow-2xl"
             />
             <figcaption className="mt-2 text-center text-xs text-slate-400">
               {lightbox.filename} · {formatBytes(lightbox.size)}

@@ -8,12 +8,11 @@ import {
   type Ref,
 } from "react";
 import {
+  ArrowUp,
   FileText,
   Globe,
   Image as ImageIcon,
-  Loader2,
   Paperclip,
-  SendHorizontal,
   Square,
   X,
 } from "lucide-react";
@@ -188,156 +187,169 @@ export default function Composer({
   };
 
   return (
-    <div className="shrink-0 border-t border-slate-800 bg-slate-950 px-3 py-3 md:px-4">
-      <div className="mx-auto w-full max-w-3xl">
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={cx(
-            "rounded-xl border bg-slate-900 transition-colors focus-within:border-emerald-500/40",
-            dragging ? "border-emerald-500/60 ring-2 ring-emerald-500/30" : "border-slate-800",
-          )}
-        >
-          {/* Pending attachment chips (upload progress + remove) */}
-          {pending.length > 0 && (
-            <div
-              className="flex flex-wrap gap-1.5 border-b border-slate-800 px-3 pt-2.5"
-              aria-label="Pending attachments"
-            >
-              {pending.map((item) => (
-                <div
-                  key={item.key}
-                  data-state={item.error ? "error" : item.attachment ? "ready" : "uploading"}
-                  data-filename={item.filename}
-                  className={cx(
-                    "flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs",
-                    item.error
-                      ? "border-rose-900/60 bg-rose-950/40 text-rose-300"
-                      : "border-slate-700 bg-slate-950 text-slate-300",
-                  )}
-                  title={item.error ?? `${item.filename} (${formatBytes(item.size)})`}
-                >
-                  {item.kind === "image" && (item.previewUrl || item.attachment) ? (
-                    <img
-                      src={item.previewUrl ?? attachmentUrl(item.attachment!.id)}
-                      alt=""
-                      className="h-5 w-5 rounded object-cover"
-                    />
-                  ) : (
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
-                  )}
-                  <span className="max-w-40 truncate">{item.filename}</span>
-                  <span className="text-slate-600">{formatBytes(item.size)}</span>
-                  {item.error ? (
-                    <span className="max-w-32 truncate text-rose-400" title={item.error}>
-                      {item.error}
-                    </span>
-                  ) : item.attachment ? (
-                    <ImageIcon className="h-3 w-3 text-emerald-500" aria-hidden />
-                  ) : (
-                    <Loader2 className="h-3 w-3 animate-spin text-slate-500" aria-hidden />
-                  )}
-                  {!item.attachment && !item.error && (
-                    <span className="text-slate-600">{Math.round(item.progress * 100)}%</span>
-                  )}
+    <div className="relative shrink-0">
+      {/* Gentle fade so scrolling text disappears softly behind the composer */}
+      <div
+        className="pointer-events-none absolute inset-x-0 -top-10 h-10 bg-gradient-to-t from-canvas to-transparent"
+        aria-hidden
+      />
+      <div className="bg-canvas px-3 pb-3 pt-0.5 md:px-4">
+        <div className="mx-auto w-full max-w-3xl">
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={cx(
+              "rounded-3xl border bg-canvas shadow-sm transition-all duration-150",
+              dragging
+                ? "border-accent/60 ring-2 ring-accent/25"
+                : "border-hairline focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/15",
+            )}
+          >
+            {/* Pending attachment chips (upload progress + remove) */}
+            {pending.length > 0 && (
+              <div
+                className="flex flex-wrap gap-1.5 px-3.5 pt-3"
+                aria-label="Pending attachments"
+              >
+                {pending.map((item) => (
+                  <div
+                    key={item.key}
+                    data-state={item.error ? "error" : item.attachment ? "ready" : "uploading"}
+                    data-filename={item.filename}
+                    className={cx(
+                      "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition",
+                      item.error
+                        ? "bg-danger-soft text-danger"
+                        : "bg-sidebar text-ink-soft",
+                    )}
+                    title={item.error ?? `${item.filename} (${formatBytes(item.size)})`}
+                  >
+                    {item.kind === "image" && (item.previewUrl || item.attachment) ? (
+                      <img
+                        src={item.previewUrl ?? attachmentUrl(item.attachment!.id)}
+                        alt=""
+                        className="h-5 w-5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
+                    )}
+                    <span className="max-w-40 truncate">{item.filename}</span>
+                    <span className="text-ink-faint">{formatBytes(item.size)}</span>
+                    {item.error ? (
+                      <span className="max-w-32 truncate" title={item.error}>
+                        {item.error}
+                      </span>
+                    ) : item.attachment ? (
+                      <ImageIcon className="h-3 w-3 text-accent" aria-hidden />
+                    ) : (
+                      <span
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink-faint"
+                        aria-hidden
+                      />
+                    )}
+                    {!item.attachment && !item.error && (
+                      <span className="text-ink-faint">{Math.round(item.progress * 100)}%</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removePending(item.key)}
+                      aria-label={`Remove ${item.filename}`}
+                      className="rounded-full p-0.5 text-ink-faint transition hover:bg-row-hover hover:text-ink"
+                    >
+                      <X className="h-3 w-3" aria-hidden />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <textarea
+              ref={textareaRef}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={1}
+              aria-label="Message"
+              placeholder="Message OpenChat…  (Enter to send, Shift+Enter for a new line)"
+              className="block w-full resize-none bg-transparent px-4 pt-3 text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
+            />
+
+            <div className="flex items-center gap-1 px-2.5 pb-2.5">
+              <button
+                type="button"
+                onClick={webSearchReady ? onToggleWebSearch : undefined}
+                disabled={!webSearchReady}
+                title={
+                  webSearchReady
+                    ? webSearchOn
+                      ? "Web search ON — the next message searches the web for sources"
+                      : "Search the web before replying"
+                    : "Web search not configured — open Settings"
+                }
+                aria-label="Toggle web search"
+                aria-pressed={webSearchOn}
+                className={cx(
+                  "rounded-full p-2 transition",
+                  !webSearchReady
+                    ? "cursor-not-allowed text-ink-faint/50"
+                    : webSearchOn
+                      ? "bg-accent-soft text-accent hover:bg-accent-soft/70"
+                      : "text-ink-faint hover:bg-row-hover hover:text-ink",
+                )}
+              >
+                <Globe className="h-4 w-4" aria-hidden />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="hidden"
+                aria-label="Attach files"
+                onChange={(event) => {
+                  if (event.target.files) addFiles(event.target.files);
+                  event.target.value = ""; // allow re-picking the same file
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Attach files (or drag & drop onto the composer)"
+                aria-label="Attach files"
+                className="rounded-full p-2 text-ink-faint transition hover:bg-row-hover hover:text-ink"
+              >
+                <Paperclip className="h-4 w-4" aria-hidden />
+              </button>
+
+              <span className="ml-2 hidden text-[11px] text-ink-faint sm:inline">
+                Enter to send · Shift+Enter for a new line
+              </span>
+
+              <div className="ml-auto">
+                {streaming ? (
                   <button
                     type="button"
-                    onClick={() => removePending(item.key)}
-                    aria-label={`Remove ${item.filename}`}
-                    className="rounded p-0.5 text-slate-500 transition hover:bg-slate-800 hover:text-slate-200"
+                    onClick={onStop}
+                    aria-label="Stop generating"
+                    title="Stop generating"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-danger-soft text-danger transition hover:opacity-80"
                   >
-                    <X className="h-3 w-3" aria-hidden />
+                    <Square className="h-3 w-3 fill-current" aria-hidden />
                   </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={1}
-            aria-label="Message"
-            placeholder="Message OpenChat…  (Enter to send, Shift+Enter for a new line)"
-            className="block w-full resize-none bg-transparent px-3.5 pt-3 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none"
-          />
-
-          <div className="flex items-center gap-0.5 px-2 pb-2">
-            <button
-              type="button"
-              onClick={webSearchReady ? onToggleWebSearch : undefined}
-              disabled={!webSearchReady}
-              title={
-                webSearchReady
-                  ? webSearchOn
-                    ? "Web search ON — the next message searches the web for sources"
-                    : "Search the web before replying"
-                  : "Web search not configured — open Settings"
-              }
-              aria-label="Toggle web search"
-              aria-pressed={webSearchOn}
-              className={cx(
-                "rounded-md p-1.5 transition",
-                !webSearchReady
-                  ? "cursor-not-allowed text-slate-600"
-                  : webSearchOn
-                    ? "text-emerald-400 hover:bg-slate-800"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100",
-              )}
-            >
-              <Globe className="h-4 w-4" aria-hidden />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept={ACCEPT}
-              className="hidden"
-              aria-label="Attach files"
-              onChange={(event) => {
-                if (event.target.files) addFiles(event.target.files);
-                event.target.value = ""; // allow re-picking the same file
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="Attach files (or drag & drop onto the composer)"
-              aria-label="Attach files"
-              className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
-            >
-              <Paperclip className="h-4 w-4" aria-hidden />
-            </button>
-
-            <span className="ml-2 hidden text-[11px] text-slate-600 sm:inline">
-              Enter to send · Shift+Enter for a new line
-            </span>
-
-            <div className="ml-auto">
-              {streaming ? (
-                <button
-                  type="button"
-                  onClick={onStop}
-                  aria-label="Stop generating"
-                  className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-rose-500"
-                >
-                  <Square className="h-3 w-3 fill-current" aria-hidden />
-                  Stop
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => canSend && doSend()}
-                  disabled={!canSend}
-                  aria-label="Send message"
-                  className="rounded-lg bg-emerald-600 p-1.5 text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <SendHorizontal className="h-4 w-4" aria-hidden />
-                </button>
-              )}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => canSend && doSend()}
+                    disabled={!canSend}
+                    aria-label="Send message"
+                    title="Send message"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-solid text-on-accent transition hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ArrowUp className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

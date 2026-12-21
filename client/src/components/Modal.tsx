@@ -1,15 +1,18 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { cx } from "../lib/utils.js";
 
 export interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** Wider panel for two-column layouts (Settings). */
+  wide?: boolean;
 }
 
-/** Minimal dark modal: overlay click and Escape close it. */
-export default function Modal({ title, onClose, children, footer }: ModalProps) {
+/** Calm dialog: overlay click and Escape close it. */
+export default function Modal({ title, onClose, children, footer, wide }: ModalProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -26,25 +29,30 @@ export default function Modal({ title, onClose, children, footer }: ModalProps) 
       aria-label={title}
     >
       <div
-        className="absolute inset-0 bg-black/60"
+        className="absolute inset-0 bg-[var(--oc-overlay)] backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">{title}</h2>
+      <div
+        className={cx(
+          "relative flex max-h-[80vh] w-full flex-col overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-2xl",
+          wide ? "max-w-2xl" : "max-w-lg",
+        )}
+      >
+        <div className="flex items-center justify-between px-5 pb-1 pt-4">
+          <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-full p-1.5 text-ink-faint transition hover:bg-row-hover hover:text-ink"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 py-3">{children}</div>
+        <div className="overflow-y-auto px-5 py-3">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-slate-800 px-4 py-3">
+          <div className="flex justify-end gap-2 border-t border-hairline px-5 py-3.5">
             {footer}
           </div>
         )}

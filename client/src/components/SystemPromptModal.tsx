@@ -23,7 +23,7 @@ export default function SystemPromptModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 transition hover:border-slate-500 hover:text-white"
+            className="rounded-full border border-hairline px-4 py-1.5 text-sm text-ink-soft transition hover:border-ink-faint hover:text-ink"
           >
             Cancel
           </button>
@@ -33,14 +33,14 @@ export default function SystemPromptModal({
               onSave(text);
               onClose();
             }}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500"
+            className="rounded-full bg-accent-solid px-4 py-1.5 text-sm font-medium text-on-accent transition hover:bg-accent-solid-hover"
           >
             Save
           </button>
         </>
       }
     >
-      <p className="mb-3 text-xs text-slate-500">
+      <p className="mb-3 text-xs text-ink-soft">
         Instructions for this conversation. They will be sent with every request
         once provider streaming is wired up.
       </p>
@@ -50,7 +50,7 @@ export default function SystemPromptModal({
         rows={8}
         autoFocus
         placeholder="e.g. You are a concise, expert programming assistant…"
-        className="w-full resize-y rounded-lg border border-slate-800 bg-slate-950 p-3 text-sm text-slate-100 placeholder:text-slate-600 focus:border-emerald-500/50 focus:outline-none"
+        className="w-full resize-y rounded-xl border border-hairline bg-canvas p-3 text-sm text-ink placeholder:text-ink-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
       />
     </Modal>
   );

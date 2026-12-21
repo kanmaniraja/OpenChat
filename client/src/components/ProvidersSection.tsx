@@ -37,12 +37,12 @@ const emptyDraft: Draft = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-sm text-slate-100 placeholder:text-slate-600 focus:border-emerald-500/50 focus:outline-none";
-const labelClass = "mb-1 block text-[11px] font-medium text-slate-500";
+  "w-full rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15";
+const labelClass = "mb-1 block text-[11px] font-medium text-ink-soft";
 const primaryButton =
-  "rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-full bg-accent-solid px-3.5 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-40";
 const ghostButton =
-  "rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-full border border-hairline px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
 function ProviderForm({
   initial,
@@ -85,7 +85,7 @@ function ProviderForm({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+    <div className="space-y-3 rounded-xl border border-hairline bg-sidebar p-3.5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className={labelClass} htmlFor="provider-name">
@@ -176,17 +176,17 @@ function ProviderForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-xs text-slate-400">
+      <label className="flex items-center gap-2 text-xs text-ink-soft">
         <input
           type="checkbox"
           checked={draft.isEnabled}
           onChange={(event) => set("isEnabled", event.target.checked)}
-          className="accent-emerald-500"
+          className="accent-accent"
         />
         Enabled
       </label>
 
-      {error && <p className="text-xs text-rose-400">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
 
       <div className="flex justify-end gap-2">
         <button type="button" className={ghostButton} onClick={onCancel}>
@@ -272,14 +272,14 @@ export default function ProvidersSection({
     <div className="space-y-2">
       {actionError && (
         <p
-          className="rounded-lg border border-rose-900/60 bg-rose-950/40 px-3 py-2 text-xs text-rose-300"
+          className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger"
           role="alert"
         >
           {actionError}
         </p>
       )}
       {providers.length === 0 && draft === null && (
-        <p className="rounded-lg border border-dashed border-slate-800 px-3 py-4 text-center text-xs text-slate-600">
+        <p className="rounded-xl border border-dashed border-hairline px-3 py-4 text-center text-xs text-ink-faint">
           No providers configured yet. Add one to start chatting.
         </p>
       )}
@@ -290,25 +290,25 @@ export default function ProvidersSection({
           <div
             key={provider.id}
             data-provider-name={provider.name}
-            className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+            className="rounded-xl border border-hairline bg-canvas p-3.5"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-xs text-slate-400">
+              <label className="flex items-center gap-2 text-xs text-ink-soft">
                 <input
                   type="checkbox"
                   checked={provider.isEnabled}
                   onChange={(event) => void toggle(provider, event.target.checked)}
-                  className="accent-emerald-500"
+                  className="accent-accent"
                   aria-label={`Enable ${provider.name}`}
                 />
-                <span className="font-medium text-slate-200">
+                <span className="font-medium text-ink">
                   {provider.name}
                 </span>
               </label>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-400">
+              <span className="rounded-full bg-sidebar px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
                 {PROVIDER_TYPE_LABELS[provider.type]}
               </span>
-              <span className="text-[11px] text-slate-600">
+              <span className="text-[11px] text-ink-faint">
                 {provider.hasApiKey
                   ? `key ${provider.apiKeyMasked ?? ""}`
                   : "no key"}{" "}
@@ -345,7 +345,7 @@ export default function ProvidersSection({
                 </button>
                 <button
                   type="button"
-                  className={cx(ghostButton, "hover:border-rose-800 hover:text-rose-400")}
+                  className={cx(ghostButton, "hover:border-danger/50 hover:text-danger")}
                   onClick={() => void remove(provider)}
                 >
                   <Trash className="h-3 w-3" aria-hidden />
@@ -355,7 +355,7 @@ export default function ProvidersSection({
             </div>
 
             {provider.baseUrl && (
-              <p className="mt-1 truncate text-[11px] text-slate-600" title={provider.baseUrl}>
+              <p className="mt-1 truncate text-[11px] text-ink-faint" title={provider.baseUrl}>
                 {provider.baseUrl}
               </p>
             )}
@@ -363,7 +363,7 @@ export default function ProvidersSection({
               <p
                 className={cx(
                   "mt-1 text-[11px]",
-                  test.ok ? "text-emerald-400" : "text-rose-400",
+                  test.ok ? "text-emerald-600 dark:text-emerald-400" : "text-danger",
                 )}
               >
                 {test.ok

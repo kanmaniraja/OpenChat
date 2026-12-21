@@ -77,6 +77,58 @@ providers.
 - The Vite "chunks larger than 500 kB" build warning is expected
   (highlight.js + react-markdown).
 
+## Design system (finalized 2026-12-21)
+
+Light-mode-first theme system; all color flows through CSS custom properties
+(`--oc-*` in `client/src/index.css`) mapped to Tailwind 4 utilities via
+`@theme inline` (`bg-canvas`, `text-ink`, `border-hairline`, `bg-accent-soft`,
+…). Dark mode flips `[data-theme="dark"]` on `<html>`; the `dark:` variant is
+redefined to follow that attribute. Preference persists in localStorage
+(`openchat.theme.v1`); on first visit the system preference is honored, and
+light is the default when there is no signal. Toggles live in the sidebar
+footer and Settings → General.
+
+| Token (utility) | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `canvas` | `#FFFFFF` | `#131314` | main surface |
+| `sidebar` | `#F7F7F8` | `#1E1F20` | sidebar / chips / badges |
+| `usermsg` | `#F0F4F9` | `#2A2B2E` | user bubble pill |
+| `ink` / `ink-soft` / `ink-faint` | `#111827` / `#5F6368` / `#9AA0A6` | `#E3E3E3` / `#BDC1C6` / `#80868B` | text hierarchy |
+| `hairline` | `#E5E7EB` | `#33353A` | borders only where structure is needed |
+| `accent` / `accent-solid` | `#1A73E8` | `#8AB4F8` | the ONE accent: active states, send, links |
+| `on-accent` | `#FFFFFF` | `#1E1F20` | text on solid accent |
+| `accent-soft` | `#E8F0FE` | `rgba(138,180,248,.14)` | active-row / globe-on tint |
+| `danger` / `danger-soft` | `#DC362E` / `#FCE8E6` | `#F28B82` / `rgba(242,139,130,.12)` | errors, stop |
+| `code-bg` / `code-chip` | `#0D1117` / `#F1F3F4` | `#0D1117` / `#28292A` | code blocks stay dark in both themes |
+
+Typography: system sans stack (`Inter`, then `-apple-system, BlinkMacSystemFont,
+"Segoe UI", Roboto, …` — no webfont download); chat body 15px / line-height
+1.65 inside a centered `max-w-3xl` (~768px) column. Markdown: blockquotes get
+a thin 2px accent bar, tables use row hairlines only (no gridlines), headings
+have balanced vertical margins.
+
+Motion: 150–200ms `cubic-bezier(0.2, 0, 0, 1)` for sidebar collapse,
+popovers, focus rings; `prefers-reduced-motion` collapses everything. Loading
+spinners replaced with pulsing dots / skeleton bars.
+
+Layout: 56px translucent header (`bg-canvas/85` + `backdrop-blur-md`) with the
+model-selector pill on the left; 260px sidebar (date groups, hover-only
+rename/delete, theme + settings footer); floating pill composer with a
+gradient fade above it; assistant messages sit flat on the canvas with a
+small avatar mark, user messages are right-aligned pills; hover action bars
+fade in below messages; Settings is a two-column dialog (General / Providers /
+Web search / Data — Providers is the default pane so the E2E provider checks
+see it immediately); the empty state offers 4 tappable starter suggestions
+(Web Search, Document Analysis, Local LLM chat, Writing) that fill the
+composer. No purple/indigo gradients, no glow, no saturated badges anywhere.
+
+**E2E contract preserved:** every selector the suites query is unchanged
+(`aria-label` "Stop generating"/"Regenerate"/"Edit & resend"/"Toggle web
+search"/"Toggle sidebar"/Rename*/Delete*, `data-state`/`data-filename` chips,
+`data-provider-name` rows, `role="option"/"dialog"`, `header h1`,
+`nav[aria-label="Past conversations"] button span` exact-title, "· stopped"
+badge, "N web sources" text). All three suites pass against the new UI.
+
 ## Non-Goals
 
 - No client-side router library (App.tsx syncs `activeId` ↔ `/c/:id` with
@@ -88,4 +140,7 @@ providers.
 
 ## Changelog
 
+- 2026-12-21 — design-system refactor: light-first token layer, calm layout
+  (see "Design system" section above). AC-1..AC-9 re-verified against the
+  new UI (smoke:client 21/21, smoke:providers 36/36).
 - 2026-12-21 — spec written from the implemented UI during the SDD audit.

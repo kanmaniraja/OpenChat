@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Menu, Sparkles, SquarePen } from "lucide-react";
+import { Check, ChevronDown, Menu, Plus, SquarePen } from "lucide-react";
 import { PROVIDER_TYPE_LABELS, type ProviderType } from "../lib/providers.js";
 import { cx } from "../lib/utils.js";
 
@@ -67,20 +67,13 @@ function ModelDropdown({
         }
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex max-w-[220px] items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-600"
+        className="flex max-w-[240px] items-center gap-1 rounded-full border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink-soft transition hover:border-ink-faint hover:text-ink"
       >
-        <Sparkles
-          className={cx(
-            "h-3.5 w-3.5 shrink-0",
-            groups.length === 0 ? "text-slate-600" : "text-emerald-400",
-          )}
-          aria-hidden
-        />
         <span className="truncate">{buttonLabel}</span>
         {groups.length > 0 && (
           <ChevronDown
             className={cx(
-              "h-3.5 w-3.5 shrink-0 transition-transform",
+              "h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-150",
               open && "rotate-180",
             )}
             aria-hidden
@@ -92,20 +85,20 @@ function ModelDropdown({
         <div
           role="listbox"
           aria-label="Model"
-          className="absolute right-0 z-50 mt-2 max-h-80 w-64 overflow-y-auto rounded-lg border border-slate-800 bg-slate-900 py-1 shadow-2xl"
+          className="absolute left-0 z-50 mt-2 max-h-80 w-72 overflow-y-auto rounded-2xl border border-hairline bg-canvas py-1.5 shadow-xl"
         >
           {groups.map((group) => (
             <div key={group.id}>
-              <div className="flex items-baseline gap-1.5 px-3 pb-1 pt-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="flex items-baseline gap-1.5 px-3.5 pb-1 pt-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
                   {group.label}
                 </span>
-                <span className="text-[10px] text-slate-700">
+                <span className="text-[10px] text-ink-faint/70">
                   {PROVIDER_TYPE_LABELS[group.type]}
                 </span>
               </div>
               {group.models.length === 0 ? (
-                <p className="px-3 py-1.5 text-xs text-slate-600">
+                <p className="px-3.5 py-1.5 text-xs text-ink-faint">
                   No models cached — test this provider in Settings.
                 </p>
               ) : (
@@ -122,10 +115,10 @@ function ModelDropdown({
                         setOpen(false);
                       }}
                       className={cx(
-                        "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition",
+                        "mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition",
                         selected
-                          ? "text-emerald-400"
-                          : "text-slate-300 hover:bg-slate-800",
+                          ? "text-accent"
+                          : "text-ink-soft hover:bg-row-hover hover:text-ink",
                       )}
                     >
                       <Check
@@ -158,6 +151,7 @@ export interface ChatHeaderProps {
   onSetModel: (groupId: string, model: string) => void;
   onEditSystemPrompt: () => void;
   onOpenSettings: () => void;
+  onNewChat: () => void;
 }
 
 export default function ChatHeader({
@@ -170,21 +164,30 @@ export default function ChatHeader({
   onSetModel,
   onEditSystemPrompt,
   onOpenSettings,
+  onNewChat,
 }: ChatHeaderProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-800 px-3">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-canvas/85 px-3 backdrop-blur-md">
       <button
         type="button"
         onClick={onToggleSidebar}
         aria-label="Toggle sidebar"
         title="Toggle sidebar"
-        className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+        className="rounded-full p-1.5 text-ink-soft transition hover:bg-row-hover hover:text-ink"
       >
         <Menu className="h-4 w-4" aria-hidden />
       </button>
 
+      <ModelDropdown
+        groups={groups}
+        providerId={providerId}
+        model={model}
+        onSetModel={onSetModel}
+        onOpenSettings={onOpenSettings}
+      />
+
       <h1
-        className="min-w-0 flex-1 truncate text-sm font-medium text-slate-200"
+        className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-ink-soft"
         title={title}
       >
         {title}
@@ -195,27 +198,26 @@ export default function ChatHeader({
         onClick={onEditSystemPrompt}
         aria-label="Edit system prompt"
         title="Edit system prompt"
-        className="relative rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+        className="relative rounded-full p-1.5 text-ink-soft transition hover:bg-row-hover hover:text-ink"
       >
-        <SquarePen
-          className={cx("h-4 w-4", hasSystemPrompt && "text-emerald-400")}
-          aria-hidden
-        />
+        <SquarePen className="h-4 w-4" aria-hidden />
         {hasSystemPrompt && (
           <span
-            className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400"
+            className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent"
             aria-hidden
           />
         )}
       </button>
 
-      <ModelDropdown
-        groups={groups}
-        providerId={providerId}
-        model={model}
-        onSetModel={onSetModel}
-        onOpenSettings={onOpenSettings}
-      />
+      <button
+        type="button"
+        onClick={onNewChat}
+        aria-label="New chat"
+        title="New chat"
+        className="rounded-full p-1.5 text-ink-soft transition hover:bg-row-hover hover:text-ink md:hidden"
+      >
+        <Plus className="h-4 w-4" aria-hidden />
+      </button>
     </header>
   );
 }
