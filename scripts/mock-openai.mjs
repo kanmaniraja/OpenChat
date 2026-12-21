@@ -19,6 +19,13 @@ const API_KEY = process.env.MOCK_API_KEY ?? "sk-mock-1234567890abcd";
 const MODELS = ["mock-large", "mock-small", "mock-embed"];
 /** Last POST /v1/chat/completions body, for /debug/last-chat-request. */
 let lastChatRequest = null;
+/**
+ * Ring buffer of recent chat-completion bodies, for /debug/chat-requests.
+ * Tests must not assume the last request is theirs: OpenChat fires an
+ * async auto-title LLM call after every brand-new conversation's first
+ * exchange, which can overwrite lastChatRequest mid-assertion.
+ */
+const chatRequests = [];
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
@@ -43,6 +50,13 @@ const server = createServer((req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/debug/chat-requests") {
+    // E2E assertion hook: every /v1/chat/completions body we received
+    // (bounded ring buffer) — race-free alternative to last-chat-request.
+    send(res, 200, chatRequests);
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
     if (req.headers.authorization !== `Bearer ${API_KEY}`) {
       send(res, 401, { error: { message: "Invalid API key" } });
@@ -59,6 +73,8 @@ const server = createServer((req, res) => {
         return;
       }
       lastChatRequest = parsed;
+      chatRequests.push(parsed);
+      if (chatRequests.length > 20) chatRequests.shift();
       // User content may be a string or an array of content parts
       // (multimodal); echo the text of the last user message.
       const lastUser = [...(parsed.messages ?? [])]

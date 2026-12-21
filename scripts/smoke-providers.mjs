@@ -342,11 +342,17 @@ check(
   ),
 );
 await evaluate(`document.querySelector('button[aria-haspopup="listbox"]').click()`);
+// Fixture-scoped: the dropdown groups models per enabled provider, so the
+// user's real providers (shared database) may add options of their own.
+// Assert our three mock models are present, not an exact total.
 const optionsVisible = await waitFor(
-  `document.querySelectorAll('[role="option"]').length === 3`,
+  `(() => {
+    const names = [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent);
+    return ["mock-large", "mock-small", "mock-embed"].every((m) => names.some((t) => t.includes(m)));
+  })()`,
   10000,
 );
-check("dropdown lists 3 models from the mock provider", optionsVisible);
+check("dropdown lists the mock provider's 3 models", optionsVisible);
 await evaluate(`(() => {
   const option = [...document.querySelectorAll('[role="option"]')]
     .find((el) => el.textContent.includes("mock-small"));
@@ -377,7 +383,19 @@ const rowVisible = await waitFor(
 );
 check("settings lists provider (masked key + 3 models)", rowVisible);
 await screenshot("provider-settings.png");
-check("test button clickable", await clickButtonByText("Test"));
+// Scope the Test click to the suite's own provider row: the user's real
+// providers may be listed above it (createdAt asc) and would otherwise win
+// the "first button starting with Test" search.
+check(
+  "test button clickable",
+  await evaluate(`(() => {
+    const row = document.querySelector('[data-provider-name=${JSON.stringify(PROVIDER_NAME)}]');
+    const button = row && [...row.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("Test"));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`),
+);
 const testOk = await waitFor(`document.body.innerText.includes("Connected in")`, 20000);
 check("settings Test reports success", testOk);
 await clickButtonByText("Close");

@@ -109,12 +109,16 @@ async function main() {
 
   // 3. Empty list — self-heal first: a crashed previous run may have left
   //    its fixed-name provider behind, which would 409 every later run.
+  //    Fixed-id conversations from crashed runs are deleted here too.
   {
     const existing = await fetch(`${API}/api/providers`).then((r) => r.json()).catch(() => []);
     for (const provider of Array.isArray(existing) ? existing : []) {
       if (provider.name === "Mock OpenAI") {
         await fetch(`${API}/api/providers/${provider.id}`, { method: "DELETE" }).catch(() => {});
       }
+    }
+    for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo"]) {
+      await fetch(`${API}/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
     }
     const res = await fetch(`${API}/api/providers`);
     const body = await res.json();
@@ -560,6 +564,7 @@ async function main() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        conversationId: "e2e-ws-convo",
         message: "what is the capital of France",
         providerId,
         model: "mock-small",
@@ -598,6 +603,7 @@ async function main() {
     let sawSearchBeforeDelta = false;
     let searchCount = 0;
     let sawDelta = false;
+    let rawHead = "";
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -618,10 +624,11 @@ async function main() {
         }
       }
     }
+    if (searchCount === 0 && !sawDelta) rawHead = buffer.slice(0, 200);
     assert(
       "SSE chat emits search_results frame before first delta",
       searchCount === 3 && sawSearchBeforeDelta && sawDelta,
-      `searchCount=${searchCount}`,
+      `searchCount=${searchCount} status=${res.status} head=${rawHead}`,
     );
     // Sources are persisted on the assistant message.
     const detail = await fetch(`${API}/api/conversations/${webSearchConvoId}`).then((r) => r.json());
@@ -813,6 +820,7 @@ async function main() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        conversationId: "e2e-attach-convo",
         message: "summarize my attachment",
         providerId,
         model: "mock-small",
@@ -827,11 +835,20 @@ async function main() {
       res.ok && body.content === "echo:summarize my attachment",
       JSON.stringify(body).slice(0, 120),
     );
-    // The mock captured the exact OpenAI-wire body: text attachments must
-    // appear as a delimited system message, the image as an image_url part.
-    const wire = await fetch(`${MOCK_URL}/debug/last-chat-request`).then((r) => r.json());
-    const systemText = JSON.stringify(wire.messages?.find((m) => m.role === "system" && JSON.stringify(m.content).includes("Attached file")));
-    const userContent = wire.messages?.find((m) => m.role === "user")?.content;
+    // The mock logs every chat-completion body it receives: find the one for
+    // this chat instead of assuming it is last (OpenChat's async auto-title
+    // call can otherwise overwrite /debug/last-chat-request mid-assertion).
+    // Text attachments must appear as a delimited system message, the image
+    // as an image_url part.
+    const wires = await fetch(`${MOCK_URL}/debug/chat-requests`).then((r) => r.json());
+    const list = Array.isArray(wires) ? wires : [];
+    const wire =
+      list.find((w) => JSON.stringify(w?.messages ?? []).includes("Attached file")) ?? {};
+    const sysMsg = (wire.messages ?? []).find(
+      (m) => m.role === "system" && JSON.stringify(m.content).includes("Attached file"),
+    );
+    const systemText = JSON.stringify(sysMsg?.content ?? "");
+    const userContent = (wire.messages ?? []).find((m) => m.role === "user")?.content;
     assert(
       "attachment text injected as filename-delimited system message",
       systemText.includes("notes.txt") && systemText.includes("pinecone attachment text") && systemText.includes("Hello PDF attachment"),
@@ -964,8 +981,8 @@ async function main() {
 
   // 29. Clean up fixed-id test conversations so they don't linger in the
   //     user's real sidebar (404s are fine — they may not exist yet).
-  for (const id of ["e2e-convo", "c", webSearchConvoId, attachConvoId]) {
-    if (id) await fetch(`${API}/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
+  for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo"]) {
+    await fetch(`${API}/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
   }
 
   finish();

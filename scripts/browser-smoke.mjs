@@ -1,6 +1,6 @@
 // Interactive smoke test for the OpenChat client via Chrome DevTools Protocol.
 // Usage: node cdp-smoke.mjs <chrome-binary> <profile-dir> <out-dir> <base-url>
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [, , chromeBin, profileDir, outDir, baseUrl] = process.argv;
@@ -11,6 +11,53 @@ mkdirSync(outDir, { recursive: true });
 rmSync(profileDir, { recursive: true, force: true });
 const DEBUG_PORT = 9222;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// --- Demo-mode isolation ---
+// This suite asserts the demo responder's canned replies, which only run with
+// zero *enabled* providers. The database is shared with the user's real setup,
+// so temporarily disable any enabled providers for the duration of the run and
+// restore them at the end. The snapshot file makes a crashed run self-heal on
+// the next start (restore-then-restart), so user providers can never stay
+// disabled by a killed suite.
+const apiBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+const snapshotPath = join(outDir, "provider-snapshot.json");
+const setProviderEnabled = async (id, isEnabled) => {
+  try {
+    await fetch(`${apiBase}api/providers/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ isEnabled }),
+    });
+  } catch {
+    /* stack unreachable — the suite's own checks will fail on their terms */
+  }
+};
+if (existsSync(snapshotPath)) {
+  // Self-heal a previous run that died between disable and restore.
+  try {
+    for (const id of JSON.parse(readFileSync(snapshotPath, "utf8"))) {
+      await setProviderEnabled(id, true);
+    }
+  } finally {
+    rmSync(snapshotPath, { force: true });
+  }
+}
+let disabledForRun = [];
+try {
+  const res = await fetch(`${apiBase}api/providers`);
+  if (res.ok) {
+    const providers = await res.json();
+    disabledForRun = (Array.isArray(providers) ? providers : [])
+      .filter((p) => p.isEnabled)
+      .map((p) => p.id);
+    if (disabledForRun.length > 0) {
+      writeFileSync(snapshotPath, JSON.stringify(disabledForRun));
+      for (const id of disabledForRun) await setProviderEnabled(id, false);
+    }
+  }
+} catch {
+  /* stack unreachable — reported by the checks below */
+}
 
 let failures = 0;
 function check(name, ok, extra = "") {
@@ -338,6 +385,9 @@ await screenshot("mobile-open.png");
 
 // --- Done ---
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
+// Restore providers disabled for demo-mode isolation (net-zero user state).
+for (const id of disabledForRun) await setProviderEnabled(id, true);
+rmSync(snapshotPath, { force: true });
 ws.close();
 chrome.kill();
 process.exit(failures === 0 ? 0 : 1);

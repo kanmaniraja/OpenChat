@@ -289,6 +289,7 @@ export default function ProvidersSection({
         return (
           <div
             key={provider.id}
+            data-provider-name={provider.name}
             className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
           >
             <div className="flex flex-wrap items-center gap-2">
