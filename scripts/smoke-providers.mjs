@@ -28,9 +28,15 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { snapshotSearchConfig, restoreSearchConfig } from "./search-snapshot.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const [, , chromeArg, profileArg, outArg, baseArg] = process.argv;
+
+// Snapshot of the user's real web-search settings, captured once the DB is
+// reachable and restored by cleanup() — see scripts/search-snapshot.mjs.
+// Stays undefined (-> restore skipped) if never captured.
+let searchSnapshot;
 
 const chromeBin =
   chromeArg ??
@@ -60,12 +66,23 @@ function spawnChild(name, command, args, opts = {}) {
   children.push(child);
   return child;
 }
+let searchRestored = false;
 function cleanup() {
   for (const child of children) {
     try {
       child.kill("SIGTERM");
     } catch {
       /* already dead */
+    }
+  }
+  // Put the user's real web-search settings back (no-op when the snapshot
+  // was unavailable, e.g. no docker/psql). Idempotent: cleanup() runs both
+  // explicitly and from the process exit handler.
+  if (!searchRestored) {
+    searchRestored = true;
+    const restored = restoreSearchConfig(searchSnapshot);
+    if (restored !== "skipped (no psql snapshot)") {
+      console.log(`web-search settings ${restored}`);
     }
   }
 }
@@ -117,6 +134,10 @@ async function waitForHealth(timeoutMs = 60000) {
   return false;
 }
 check("compose stack healthy", await waitForHealth());
+// The run replaces the user's search settings with mock values mid-flight;
+// the snapshot above (taken now that the DB is reachable) is restored by
+// cleanup() instead of the old "leave unconfigured" wipe (shared-DB rule).
+searchSnapshot = snapshotSearchConfig();
 if (failures > 0) {
   cleanup();
   process.exit(1);
@@ -675,12 +696,8 @@ check("conversation removed from sidebar after confirm", deletedFromSidebar);
 {
   const res = await fetch(`${baseUrl}api/providers/${providerId}`, { method: "DELETE" });
   check("provider deleted", res.status === 204);
-  // Leave web search unconfigured (default state) for the next run.
-  await fetch(`${baseUrl}api/settings/search`, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ apiKey: "", maxResults: 5 }),
-  }).catch(() => {});
+  // Web-search settings are restored verbatim (ciphertext included) by
+  // cleanup() via the boot-time snapshot — see scripts/search-snapshot.mjs.
 }
 
 ws.close();

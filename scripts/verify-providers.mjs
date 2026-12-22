@@ -14,6 +14,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { snapshotSearchConfig, restoreSearchConfig } from "./search-snapshot.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -988,8 +989,17 @@ async function main() {
   finish();
 }
 
+// Snapshot the user's real web-search settings before the run mutates them
+// (checks 16-20 replace the apiKey with a mock one and clear it mid-run).
+// undefined = snapshot unavailable (no docker/psql) -> restore is skipped.
+const searchSnapshot = snapshotSearchConfig();
+
 function finish() {
   for (const child of children) child.kill("SIGTERM");
+  const restored = restoreSearchConfig(searchSnapshot);
+  if (restored !== "skipped (no psql snapshot)") {
+    console.log(`web-search settings ${restored}`);
+  }
   const passed = results.filter((r) => r.ok).length;
   console.log(`\n${passed}/${results.length} checks passed`);
   process.exit(failures > 0 || crashed ? 1 : 0);
@@ -997,6 +1007,7 @@ function finish() {
 
 process.on("SIGINT", () => {
   for (const child of children) child.kill("SIGTERM");
+  restoreSearchConfig(searchSnapshot);
   process.exit(1);
 });
 
