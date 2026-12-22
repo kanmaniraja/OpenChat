@@ -6,8 +6,12 @@ import type { AttachmentKind } from "../generated/prisma/client.js";
 import {
   MAX_ATTACHMENTS_PER_UPLOAD,
   MAX_FILE_SIZE,
+  UrlFetchError,
   classifyUpload,
   extractPdfText,
+  fetchUrlBytes,
+  htmlTitle,
+  htmlToText,
   newAttachmentId,
   readImage,
   storeImage,
@@ -118,6 +122,97 @@ filesRouter.post(
     res.status(201).json({ attachments: created });
   },
 );
+
+/**
+ * POST /api/files/fetch-url — JSON {url}. Fetches the URL server-side (the
+ * browser can't: CORS) and stores it exactly like an upload: text-ish pages →
+ * readable text content, PDFs → extracted text, images → bytes on the volume.
+ * Returns {attachments:[dto]} so the client chip pipeline is identical.
+ */
+filesRouter.post("/fetch-url", async (req, res, next) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const url = typeof body.url === "string" ? body.url.trim() : "";
+    if (!url) {
+      res.status(400).json({ error: "url is required" });
+      return;
+    }
+
+    const fetched = await fetchUrlBytes(url);
+    const { filename, mimeType, bytes } = fetched;
+
+    // Classify: response MIME wins; fall back to the URL's extension.
+    let kind: "text" | "image" | "pdf" | null = null;
+    if (mimeType.startsWith("image/") && ["image/png", "image/jpeg", "image/webp"].includes(mimeType)) {
+      kind = "image";
+    } else if (mimeType === "application/pdf" || /\.pdf$/i.test(filename)) {
+      kind = "pdf";
+    } else if (
+      mimeType.startsWith("text/") ||
+      mimeType === "application/json" ||
+      mimeType === "application/xml" ||
+      mimeType === "application/xhtml+xml" ||
+      classifyUpload(filename, mimeType) === "text"
+    ) {
+      kind = "text";
+    }
+    if (!kind) {
+      res.status(415).json({
+        error: `Unsupported content from URL (${mimeType || "unknown type"}). Allowed: text pages, JSON/XML, PDFs, PNG/JPEG/WebP images`,
+      });
+      return;
+    }
+
+    const id = newAttachmentId();
+    let content: string | null = null;
+    let storageKey: string | null = null;
+    let finalFilename = filename.slice(0, 200) || "fetched-page";
+    let finalMime = mimeType || "application/octet-stream";
+
+    if (kind === "image") {
+      const ext = path.extname(filename).toLowerCase() || ".png";
+      storageKey = await storeImage(id, ext, bytes);
+    } else if (kind === "pdf") {
+      try {
+        content = await extractPdfText(bytes);
+      } catch (error) {
+        res.status(422).json({
+          error: `Could not parse the fetched PDF: ${error instanceof Error ? error.message : "unreadable content"}`,
+        });
+        return;
+      }
+      finalMime = "application/pdf";
+    } else {
+      const raw = bytes.toString("utf8");
+      const isHtml =
+        finalMime === "text/html" || finalMime === "application/xhtml+xml" || /\.html?$/i.test(finalFilename);
+      content = isHtml ? htmlToText(raw) : raw;
+      if (isHtml) {
+        const title = htmlTitle(raw);
+        if (title) finalFilename = title;
+      }
+    }
+
+    const row = await prisma.attachment.create({
+      data: {
+        id,
+        filename: finalFilename,
+        mimeType: finalMime,
+        size: bytes.byteLength,
+        kind: kind === "pdf" ? "text" : kind,
+        content,
+        storageKey,
+      },
+    });
+    res.status(201).json({ attachments: [toDto(row)] });
+  } catch (error) {
+    if (error instanceof UrlFetchError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
 
 /**
  * GET /api/files/:id — serve an attachment's bytes.

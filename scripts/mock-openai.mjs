@@ -39,6 +39,12 @@ function escapeXml(value) {
     .replaceAll(">", "&gt;");
 }
 
+// 1x1 transparent PNG, served at /page/image.png for URL-attachment E2E.
+const PNG_1PX = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
 
@@ -177,6 +183,29 @@ const server = createServer((req, res) => {
     send(res, 200, `<?xml version="1.0" encoding="UTF-8"?><rss><channel>${items}</channel></rss>`, {
       "content-type": "application/rss+xml; charset=utf-8",
     });
+    return;
+  }
+
+  // Fake web pages for URL-attachment E2E (POST /api/files/fetch-url tests).
+  if (req.method === "GET" && url.pathname === "/page/text") {
+    send(res, 200, "Mock page text: the secret is 42.&more entities &amp; markup", {
+      "content-type": "text/plain; charset=utf-8",
+    });
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/page/html") {
+    send(res, 200, `<!DOCTYPE html><html><head><title>Mock HTML Title</title><style>body{color:red}</style><script>var junk=1;</script></head><body><h1>Heading One</h1><p>First paragraph with <a href="https://example.com/target">a link</a>.</p><ul><li>Item one</li><li>Item two</li></ul></body></html>`, {
+      "content-type": "text/html; charset=utf-8",
+    });
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/page/image.png") {
+    res.writeHead(200, { "content-type": "image/png", "content-length": String(PNG_1PX.byteLength) });
+    res.end(PNG_1PX);
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/page/binary") {
+    send(res, 200, "not-text-bytes", { "content-type": "application/octet-stream" });
     return;
   }
 

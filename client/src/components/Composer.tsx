@@ -12,6 +12,7 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
+  Link as LinkIcon,
   Paperclip,
   Square,
   X,
@@ -19,6 +20,7 @@ import {
 import {
   deleteAttachment,
   uploadFile,
+  fetchUrlAttachment,
   attachmentUrl,
 } from "../lib/api.js";
 import type { AttachmentInfo } from "../lib/types.js";
@@ -62,6 +64,8 @@ interface PendingAttachment {
   attachment?: AttachmentInfo;
   /** Object URL for instant image thumbnails (revoked on remove). */
   previewUrl?: string;
+  /** "url" chips fetch server-side (indeterminate — no progress %). */
+  via?: "file" | "url";
 }
 
 export default function Composer({
@@ -79,6 +83,11 @@ export default function Composer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<PendingAttachment[]>([]);
   const [dragging, setDragging] = useState(false);
+  /** Inline "attach from URL" input (toggled by the link button). */
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlValue, setUrlValue] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [urlFetching, setUrlFetching] = useState(false);
 
   useImperativeHandle(ref, () => ({ focus: () => textareaRef.current?.focus() }), []);
 
@@ -144,6 +153,64 @@ export default function Composer({
       }
       return current.filter((item) => item.key !== key);
     });
+  };
+
+  /**
+   * Fetch a pasted URL server-side and attach it (same chip pipeline as
+   * uploads). The server does the HTTP because browsers block cross-origin
+   * fetches; errors surface on the chip like upload errors do.
+   */
+  const attachUrl = () => {
+    const url = urlValue.trim();
+    if (!url || urlFetching) return;
+    if (pending.length >= MAX_FILES) {
+      setUrlError(`At most ${MAX_FILES} attachments per message`);
+      return;
+    }
+    setUrlFetching(true);
+    setUrlError(null);
+    const key = uid();
+    // Optimistic chip: shows immediately, resolves to the real attachment.
+    const entry: PendingAttachment = {
+      key,
+      filename: url.replace(/^https?:\/\//, "").split("/")[0] || url,
+      size: 0,
+      mimeType: "",
+      kind: "text",
+      progress: 0,
+      error: null,
+      via: "url",
+    };
+    setPending((current) => [...current, entry]);
+    fetchUrlAttachment(url)
+      .then((attachment) => {
+        setPending((current) =>
+          current.map((item) =>
+            item.key === key
+              ? {
+                  ...item,
+                  attachment,
+                  progress: 1,
+                  filename: attachment.filename,
+                  size: attachment.size,
+                  mimeType: attachment.mimeType,
+                  kind: attachment.kind,
+                }
+              : item,
+          ),
+        );
+        setUrlOpen(false);
+        setUrlValue("");
+      })
+      .catch((error: Error) => {
+        setPending((current) =>
+          current.map((item) =>
+            item.key === key ? { ...item, error: error.message } : item,
+          ),
+        );
+        setUrlError(error.message);
+      })
+      .finally(() => setUrlFetching(false));
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -223,7 +290,12 @@ export default function Composer({
                         ? "bg-danger-soft text-danger"
                         : "bg-sidebar text-ink-soft",
                     )}
-                    title={item.error ?? `${item.filename} (${formatBytes(item.size)})`}
+                    title={
+                      item.error ??
+                      (item.via === "url" && !item.attachment
+                        ? `Fetching ${item.filename}…`
+                        : `${item.filename} (${formatBytes(item.size)})`)
+                    }
                   >
                     {item.kind === "image" && (item.previewUrl || item.attachment) ? (
                       <img
@@ -235,20 +307,26 @@ export default function Composer({
                       <FileText className="h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
                     )}
                     <span className="max-w-40 truncate">{item.filename}</span>
-                    <span className="text-ink-faint">{formatBytes(item.size)}</span>
+                    {(item.attachment || item.via !== "url") && (
+                      <span className="text-ink-faint">{formatBytes(item.size)}</span>
+                    )}
                     {item.error ? (
                       <span className="max-w-32 truncate" title={item.error}>
                         {item.error}
                       </span>
                     ) : item.attachment ? (
-                      <ImageIcon className="h-3 w-3 text-accent" aria-hidden />
+                      item.kind === "image" ? (
+                        <ImageIcon className="h-3 w-3 text-accent" aria-hidden />
+                      ) : (
+                        <FileText className="h-3 w-3 text-accent" aria-hidden />
+                      )
                     ) : (
                       <span
                         className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink-faint"
                         aria-hidden
                       />
                     )}
-                    {!item.attachment && !item.error && (
+                    {!item.attachment && !item.error && item.via !== "url" && (
                       <span className="text-ink-faint">{Math.round(item.progress * 100)}%</span>
                     )}
                     <button
@@ -261,6 +339,48 @@ export default function Composer({
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Inline "attach from URL" row (toggled by the link button) */}
+            {urlOpen && (
+              <div className="flex items-center gap-2 px-3.5 pt-3">
+                <input
+                  type="url"
+                  value={urlValue}
+                  onChange={(event) => {
+                    setUrlValue(event.target.value);
+                    if (urlError) setUrlError(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      attachUrl();
+                    } else if (event.key === "Escape") {
+                      event.preventDefault();
+                      setUrlOpen(false);
+                      setUrlValue("");
+                      setUrlError(null);
+                    }
+                  }}
+                  placeholder="https://example.com/article — fetched server-side, attached to your message"
+                  aria-label="URL to attach"
+                  autoFocus
+                  className="min-w-0 flex-1 rounded-full border border-hairline bg-canvas px-3.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                />
+                <button
+                  type="button"
+                  onClick={attachUrl}
+                  disabled={!urlValue.trim() || urlFetching}
+                  className="shrink-0 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent transition hover:bg-accent-soft/70 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {urlFetching ? "Fetching…" : "Fetch"}
+                </button>
+                {urlError && (
+                  <span role="alert" className="max-w-48 truncate text-xs text-danger" title={urlError}>
+                    {urlError}
+                  </span>
+                )}
               </div>
             )}
 
@@ -320,6 +440,24 @@ export default function Composer({
                 className="rounded-full p-2 text-ink-faint transition hover:bg-row-hover hover:text-ink"
               >
                 <Paperclip className="h-4 w-4" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUrlOpen((open) => !open);
+                  setUrlError(null);
+                }}
+                title="Attach content from a URL"
+                aria-label="Attach from URL"
+                aria-pressed={urlOpen}
+                className={cx(
+                  "rounded-full p-2 transition",
+                  urlOpen
+                    ? "bg-accent-soft text-accent hover:bg-accent-soft/70"
+                    : "text-ink-faint hover:bg-row-hover hover:text-ink",
+                )}
+              >
+                <LinkIcon className="h-4 w-4" aria-hidden />
               </button>
 
               <span className="ml-2 hidden text-[11px] text-ink-faint sm:inline">

@@ -140,9 +140,11 @@ Singleton row id `"main"`.
 | `POST /upload` | `multipart/form-data`, field `files` (repeatable, ≤10 files, ≤15 MB each). Classifies by extension + MIME cross-check; text-ish → UTF-8 `content`; PDF → pdf-parse v2 extracted text (stored as kind `text`); images → bytes on `UPLOAD_DIR` (`storageKey`) | 400 no files; 415 unsupported type; 413 >15 MB (multer limit → central handler); 422 corrupt PDF |
 | `GET /:id` | images: original bytes with original MIME; text/PDF: extracted text as `text/plain`. `Cache-Control: private, max-age=86400` (immutable per id) | 404 |
 | `DELETE /:id` | delete row + disk file (images) | 404; 204 |
+| `POST /fetch-url` | JSON `{url}` (http/https). Server-side fetch: 20s timeout, ≤15 MB, classify by response Content-Type + URL extension — text/HTML → readable text (HTML stripped of script/style/tags), PDF → pdf-parse text, image → bytes on `UPLOAD_DIR`. Returns `{attachments:[dto]}` like `/upload`; the row flows through the same `attachmentIds` chat pipeline | 400 bad/non-http URL; 415 unsupported type; 413 >15 MB; 504 timeout; 502 unreachable |
 
 Upload happens **before** send; rows are linked to the user message by the
-chat route, so conversation delete cascades the rows.
+chat route, so conversation delete cascades the rows. URL-fetched rows behave
+identically (fetch happens client-triggered via the composer's URL option).
 
 ## PLANNED — Phase 7: /api/auth/* (DRAFT — not implemented)
 

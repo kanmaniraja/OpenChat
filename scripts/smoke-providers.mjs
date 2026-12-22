@@ -644,6 +644,44 @@ const restoredAttachments = await waitFor(
 );
 check("attachments restored after reload", restoredAttachments);
 
+/* --------------- 7b. URL attachments: link button -> fetch -> send --------------- */
+
+// The fetch happens server-side (inside the container), so the URL must be
+// reachable from there: host.docker.internal -> host mock server.
+check("URL attach button present", await evaluate(`(() => {
+  const btn = document.querySelector('button[aria-label="Attach from URL"]');
+  if (!btn) return false;
+  btn.click();
+  return true;
+})()`));
+const urlInputAppeared = await waitFor(`!!document.querySelector('input[aria-label="URL to attach"]')`, 5000);
+check("URL input opens", urlInputAppeared);
+await evaluate(`(() => {
+  const input = document.querySelector('input[aria-label="URL to attach"]');
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+  setter.call(input, "http://host.docker.internal:${MOCK_PORT}/page/html");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  return true;
+})()`);
+const urlChipReady = await waitFor(
+  `(() => document.querySelectorAll('[data-state="ready"][data-filename="Mock HTML Title"]').length === 1)()`,
+  15000,
+);
+check("URL chip fetched and ready (server-side fetch)", urlChipReady);
+await typeAndSend("summarize the fetched page");
+await waitForStreamIdle();
+const urlBubble = await waitFor(
+  `(() => {
+    const boxes = document.querySelectorAll('[aria-label="Attached files"]');
+    const box = boxes[boxes.length - 1];
+    return !!box && box.innerText.includes("Mock HTML Title");
+  })()`,
+  10000,
+);
+check("sent bubble shows URL attachment chip", urlBubble);
+await screenshot("url-attachment.png");
+
 // Sidebar search hits the server ?q= endpoint (title + message content)
 await evaluate(`(() => {
   const input = document.querySelector('input[type="search"]');

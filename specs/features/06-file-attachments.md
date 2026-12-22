@@ -19,6 +19,8 @@ everything is persisted with the conversation and rendered back in bubbles.
 - As a user, I want to attach an image and have vision-capable models see it.
 - As a user, I want to see upload progress and per-chip errors.
 - As a user, I want attachments to reappear when I reopen the conversation.
+- As a user, I want to paste a URL and have its content fetched and attached
+  to my message (two attach options: Files and URL).
 
 ## Acceptance Criteria (Given/When/Then)
 
@@ -48,6 +50,17 @@ everything is persisted with the conversation and rendered back in bubbles.
 - **AC-8** — Given a reload, Then attachments restored from
   `GET /api/conversations/:id` render (thumbnails/chips) via
   `attachmentUrl(id)` → `/api/files/:id`.
+- **AC-9** — Given the composer, Then there are TWO attach options: the
+  paperclip (Files, existing flow) and a link button (URL) that toggles an
+  inline URL input; Enter submits, Escape cancels, and URL chips count toward
+  the same 10-chip cap with the same per-chip error/remove behavior.
+- **AC-10** — Given `POST /api/files/fetch-url` `{url}`, Then the server
+  fetches it (http/https only → else 400; 20s timeout → 504; >15 MB → 413;
+  unsupported content type → 415) and stores it exactly like an upload:
+  text pages → readable text (HTML is stripped of script/style/tags), PDFs →
+  pdf-parse text (corrupt → 422), images → bytes under `UPLOAD_DIR`; the
+  response shape matches `POST /upload` (`{attachments:[dto]}`), and the
+  fetched row flows through the same `attachmentIds` chat pipeline (AC-4).
 
 ### Verification mapping
 
@@ -55,6 +68,7 @@ everything is persisted with the conversation and rendered back in bubbles.
 |----|--------------------|--------|
 | AC-1..AC-5 | `verify:providers` (multipart kinds, 415/413/422, serving, delimited context, multimodal `image_url` wire body via ring-buffer search, message linking, DELETE cleanup) | ✅ verified |
 | AC-6..AC-8 | `smoke:providers` (`DOM.setFileInputFiles` → chips → thumbnails → lightbox → reload restore) | ✅ verified |
+| AC-9..AC-10 | `verify:providers` (fetch-url: text/html/image kinds, 400/415/502 rejections, chat context injection) + `smoke:providers` (URL input → chip → send → bubble) | ✅ verified |
 
 ## Edge Cases & Failure Modes
 
@@ -80,3 +94,5 @@ everything is persisted with the conversation and rendered back in bubbles.
 ## Changelog
 
 - 2026-12-21 — spec written from the implemented upload path during the SDD audit.
+- 2026-12-22 — AC-9/AC-10: URL attachments (`POST /api/files/fetch-url`,
+  server-side fetch so CORS never blocks it; two composer attach options).

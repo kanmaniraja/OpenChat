@@ -118,7 +118,7 @@ async function main() {
         await fetch(`${API}/api/providers/${provider.id}`, { method: "DELETE" }).catch(() => {});
       }
     }
-    for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo"]) {
+    for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo", "e2e-url-convo"]) {
       await fetch(`${API}/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
     }
     const res = await fetch(`${API}/api/providers`);
@@ -937,6 +937,109 @@ async function main() {
     assert("delete attachment -> 204 then 404", del.status === 204 && after.status === 404, `${del.status}/${after.status}`);
   }
 
+  // 27c. URL attachments (spec-06 AC-9/AC-10): POST /api/files/fetch-url
+  //      fetches server-side and stores exactly like an upload.
+  {
+    const fetchUrl = async (url) => {
+      const res = await fetch(`${API}/api/files/fetch-url`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      let body = null;
+      try {
+        body = await res.json();
+      } catch {
+        /* no body */
+      }
+      return { status: res.status, body };
+    };
+
+    // text/plain page -> kind text, content stored
+    const txt = await fetchUrl(`${MOCK_URL}/page/text`);
+    const txtRow = txt.body?.attachments?.[0];
+    assert(
+      "fetch-url text page -> text attachment",
+      txt.status === 201 && txtRow?.kind === "text" && txtRow.filename.length > 0,
+      JSON.stringify(txt).slice(0, 160),
+    );
+    const served = await fetch(`${API}/api/files/${txtRow?.id ?? "x"}`);
+    const servedText = await served.text();
+    assert(
+      "fetch-url text content served back as text/plain",
+      served.status === 200 && servedText.includes("the secret is 42"),
+      `status ${served.status}`,
+    );
+
+    // text/html page -> stripped readable text, title becomes filename
+    const html = await fetchUrl(`${MOCK_URL}/page/html`);
+    const htmlRow = html.body?.attachments?.[0];
+    const htmlServed = htmlRow
+      ? await (await fetch(`${API}/api/files/${htmlRow.id}`)).text()
+      : "";
+    assert(
+      "fetch-url HTML page -> readable text (no script/style, links kept)",
+      html.status === 201 &&
+        htmlRow?.filename === "Mock HTML Title" &&
+        htmlServed.includes("First paragraph") &&
+        htmlServed.includes("a link (https://example.com/target)") &&
+        !htmlServed.includes("var junk") &&
+        !htmlServed.includes("color:red"),
+      JSON.stringify(html).slice(0, 200),
+    );
+
+    // image -> bytes on the volume, served back as image/png
+    const img = await fetchUrl(`${MOCK_URL}/page/image.png`);
+    const imgRow = img.body?.attachments?.[0];
+    const imgBack = imgRow ? await fetch(`${API}/api/files/${imgRow.id}`) : null;
+    assert(
+      "fetch-url image -> image attachment served as original bytes",
+      img.status === 201 &&
+        imgRow?.kind === "image" &&
+        imgBack?.status === 200 &&
+        imgBack.headers.get("content-type") === "image/png",
+      JSON.stringify(img).slice(0, 160),
+    );
+
+    // rejections: unsupported type -> 415; invalid/non-http URL -> 400; unreachable -> 502
+    const bin = await fetchUrl(`${MOCK_URL}/page/binary`);
+    assert("fetch-url binary -> 415", bin.status === 415, `status ${bin.status}`);
+    const bad = await fetchUrl("not a url");
+    assert("fetch-url invalid URL -> 400", bad.status === 400, `status ${bad.status}`);
+    const ftp = await fetchUrl("ftp://example.com/file");
+    assert("fetch-url ftp URL -> 400", ftp.status === 400, `status ${ftp.status}`);
+    const dead = await fetchUrl("http://127.0.0.1:59999/nothing");
+    assert("fetch-url unreachable host -> 502", dead.status === 502, `status ${dead.status}`);
+
+    // fetched text rows flow through the chat attachmentIds pipeline
+    if (txtRow) {
+      const res = await fetch(`${API}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          conversationId: "e2e-url-convo",
+          message: "summarize the fetched page",
+          providerId,
+          model: "mock-small",
+          stream: false,
+          attachmentIds: [txtRow.id],
+        }),
+      });
+      const log = await fetch(`${MOCK_URL}/debug/chat-requests`).then((r) => r.json());
+      const withCtx = (Array.isArray(log) ? log : []).some((entry) => {
+        const messages = entry?.body?.messages ?? entry?.messages ?? [];
+        return JSON.stringify(messages).includes("the secret is 42");
+      });
+      assert(
+        "fetch-url text injected into chat context via attachmentIds",
+        res.ok && withCtx,
+        `status ${res.status}`,
+      );
+      await fetch(`${API}/api/conversations/e2e-url-convo`, { method: "DELETE" }).catch(() => {});
+      await fetch(`${API}/api/files/${txtRow.id}`, { method: "DELETE" }).catch(() => {});
+    }
+  }
+
   // 27b. LM Studio base-URL quirk: its server answers unknown paths with
   //      HTTP 200 + {"error":"Unexpected endpoint or method..."} instead of
   //      404 (lmstudio-bug-tracker#618 — mock-openai emulates this on root
@@ -1018,7 +1121,7 @@ async function main() {
 
   // 29. Clean up fixed-id test conversations so they don't linger in the
   //     user's real sidebar (404s are fine — they may not exist yet).
-  for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo"]) {
+  for (const id of ["e2e-convo", "c", "e2e-ws-convo", "e2e-attach-convo", "e2e-url-convo"]) {
     await fetch(`${API}/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
   }
 

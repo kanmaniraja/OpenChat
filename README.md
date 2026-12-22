@@ -81,14 +81,17 @@ Use the **Test search** button to run a live query before saving.
 
 ## File attachments
 
-The composer paperclip (or drag & drop) attaches up to 10 files per message,
-15 MB each:
+The composer offers two attach options — the paperclip (files, drag & drop)
+and the link button (paste a URL; content is fetched **server-side**, so CORS
+never blocks it). Up to 10 files per message, 15 MB each:
 
 - **Text/code/CSV/JSON** and **PDF** → extracted text is injected into the model
   context with filename delimiters (truncated at 20k chars/file, 80k total).
 - **PNG/JPEG/WebP images** → sent as base64 image blocks to vision-capable
   models (OpenAI, Anthropic, Gemini, Ollama vision models); thumbnails render
   in the chat with a lightbox preview.
+- **URLs** → fetched on demand: HTML pages become readable text (scripts/styles
+  stripped, links kept), PDFs are text-extracted, images attach as originals.
 
 ## Environment variables
 

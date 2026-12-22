@@ -258,6 +258,22 @@ export function deleteAttachment(id: string): Promise<void> {
   });
 }
 
+/**
+ * Fetch a URL's content server-side and store it as an attachment
+ * (POST /api/files/fetch-url). The server does the fetching because
+ * browsers block cross-origin reads (CORS); the returned row flows through
+ * the same attachmentIds chat pipeline as an uploaded file.
+ */
+export function fetchUrlAttachment(url: string): Promise<AttachmentInfo> {
+  return request<{ attachments: AttachmentInfo[] }>("/api/files/fetch-url", {
+    ...json({ url }),
+  }).then((body) => {
+    const attachment = body.attachments?.[0];
+    if (!attachment) throw new Error("Fetch returned no attachment");
+    return attachment;
+  });
+}
+
 /** Direct URL for an attachment's bytes (images render; text opens as plain text). */
 export function attachmentUrl(id: string): string {
   return `${API_BASE}/api/files/${encodeURIComponent(id)}`;
