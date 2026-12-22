@@ -74,7 +74,8 @@ Configure it in **Settings → Web search**:
 | **Tavily** | API key from [tavily.com](https://tavily.com) (hosted) |
 | **Brave Search** | API key from Brave's Search API |
 | **SearXNG** (self-hosted) | Base URL of your instance, e.g. `http://host.docker.internal:8888`. SearXNG must allow JSON output — in its `settings.yml`: `formats: [html, json]` |
-| **DuckDuckGo** | nothing (keyless HTML-scrape fallback; best-effort) |
+| **DuckDuckGo** | nothing (keyless HTML-scrape fallback; best-effort — may hit bot challenges) |
+| **Google News** | nothing (keyless, via Google News RSS — real headlines, best for news queries) |
 
 Use the **Test search** button to run a live query before saving.
 
@@ -157,7 +158,7 @@ server/            Express API (ESM, NodeNext)
   prisma/          schema.prisma (Conversation, Message, Attachment, ProviderConfig, SearchConfig, User)
   src/routes/      chat, conversations, providers, settings (web search), files (uploads), health
   src/llm/         adapters.ts (OpenAI/Anthropic/Gemini/Ollama wire protocols),
-                   search.ts (Tavily/Brave/SearXNG/DuckDuckGo), encrypt.ts, title.ts
+                   search.ts (Tavily/Brave/SearXNG/DuckDuckGo/Google News), encrypt.ts, title.ts
 scripts/           mock-openai.mjs (fake LLM + fake Tavily), E2E suites, check-specs.mjs
 specs/             spec-driven development: contracts + per-feature specs (see specs/README.md)
 docker-compose.yml postgres + server + client (+ pgdata & uploads volumes)

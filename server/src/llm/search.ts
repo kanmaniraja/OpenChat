@@ -11,13 +11,15 @@ export type SearchProviderName =
   | "tavily"
   | "brave"
   | "searxng"
-  | "duckduckgo";
+  | "duckduckgo"
+  | "google_news";
 
 export const SEARCH_PROVIDERS: SearchProviderName[] = [
   "tavily",
   "brave",
   "searxng",
   "duckduckgo",
+  "google_news",
 ];
 
 // Type alias (not interface): Prisma's Json input types require an implicit
@@ -45,12 +47,13 @@ export class SearchError extends Error {
   }
 }
 
-/** Per-provider defaults; searxng and duckduckgo need no API key. */
+/** Per-provider defaults; searxng, duckduckgo and google_news need no API key. */
 const DEFAULT_BASE_URLS: Record<SearchProviderName, string> = {
   tavily: "https://api.tavily.com",
   brave: "https://api.search.brave.com",
   searxng: "",
   duckduckgo: "https://html.duckduckgo.com",
+  google_news: "https://news.google.com",
 };
 
 /** Providers that require an API key before they can be used. */
@@ -187,6 +190,16 @@ async function searchDuckDuckGo(
   if (!res.ok) throw new SearchError(`DuckDuckGo responded ${res.status}`, res.status);
   const html = await res.text();
 
+  // DDG serves bot-challenge pages (HTTP 202 + "complete the following
+  // challenge") when it suspects scraping. Fail loudly with guidance instead
+  // of returning empty/garbage results.
+  if (/complete the following challenge|bots use duckduckgo/i.test(html)) {
+    throw new SearchError(
+      "DuckDuckGo is serving a bot-challenge page for this network (rate-limited scraping). Wait a while, or switch to the Google News provider in Settings → Web Search — it is keyless and bot-detection-free.",
+      429,
+    );
+  }
+
   const results: SearchResult[] = [];
   const linkRe = /<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g;
   const snippetRe = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
@@ -207,6 +220,48 @@ async function searchDuckDuckGo(
     index++;
   }
   return results;
+}
+
+/**
+ * Google News RSS — keyless, bot-detection-free, real headlines with source
+ * and publish date. `/rss/search?q=` covers arbitrary queries; the top-stories
+ * feed is the empty-query case. Items are parsed with regexes (no XML dep),
+ * matching the lightweight scraping style used for DuckDuckGo.
+ */
+async function searchGoogleNews(
+  query: string,
+  settings: SearchSettings,
+  signal: AbortSignal,
+): Promise<SearchResult[]> {
+  const baseUrl = trimBase(settings.baseUrl, "google_news");
+  const url = `${baseUrl}/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+  const res = await fetch(url, {
+    headers: { accept: "application/rss+xml, application/xml, text/xml" },
+    signal,
+  });
+  if (!res.ok) throw new SearchError(`Google News responded ${res.status}`, res.status);
+  const xml = await res.text();
+
+  const results: SearchResult[] = [];
+  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/g;
+  let match: RegExpExecArray | null;
+  while ((match = itemRe.exec(xml)) !== null && results.length < settings.maxResults) {
+    const item = match[1] ?? "";
+    const title = stripTags(tagText(item, "title"));
+    const link = stripTags(tagText(item, "link"));
+    if (!title || !link) continue;
+    const source = stripTags(tagText(item, "source"));
+    const pubDate = tagText(item, "pubDate").trim();
+    const snippet = [source, pubDate].filter(Boolean).join(" — ");
+    results.push({ title, url: link, snippet });
+  }
+  return results;
+}
+
+/** First `<tag>…</tag>` content (raw, still entity-encoded). "" when absent. */
+function tagText(xml: string, tag: string): string {
+  const m = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "i").exec(xml);
+  return m?.[1] ?? "";
 }
 
 function unwrapDdgRedirect(href: string): string {
@@ -268,6 +323,8 @@ export async function searchWeb(
         return await searchSearxng(query, effective, signal);
       case "duckduckgo":
         return await searchDuckDuckGo(query, effective, signal);
+      case "google_news":
+        return await searchGoogleNews(query, effective, signal);
     }
   } catch (error) {
     throw searchNetworkError(settings, error, signal);

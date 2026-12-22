@@ -29,6 +29,7 @@ enum SearchProvider {
   brave
   searxng
   duckduckgo
+  google_news
 }
 
 enum AttachmentKind {

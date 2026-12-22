@@ -41,7 +41,7 @@ code. Never let code and specs drift (AGENTS.md rule 1).
 | [`features/02-chat-ui.md`](features/02-chat-ui.md) | 2 | Implemented | client | sidebar, composer, streaming, markdown |
 | [`features/03-llm-providers.md`](features/03-llm-providers.md) | 3 | Implemented | mixed | provider CRUD, adapters, key encryption |
 | [`features/04-session-persistence.md`](features/04-session-persistence.md) | 4 | Implemented | mixed | client-id PKs, auto-title, search |
-| [`features/05-web-search.md`](features/05-web-search.md) | 5 | Implemented | mixed | tavily/brave/searxng/duckduckgo |
+| [`features/05-web-search.md`](features/05-web-search.md) | 5 | Implemented | mixed | tavily/brave/searxng/duckduckgo/google_news |
 | [`features/06-file-attachments.md`](features/06-file-attachments.md) | 6 | Implemented | mixed | upload, extraction, multimodal |
 | [`features/07-auth-and-isolation.md`](features/07-auth-and-isolation.md) | 7 | **Draft** | mixed | users, JWT, per-user isolation (NOT built) |
 | `templates/feature-spec.md` | 8+ (future) | n/a | — | blank template for Phase 9+ |

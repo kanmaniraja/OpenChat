@@ -32,6 +32,13 @@ function send(res, status, body, headers = {}) {
   res.end(typeof body === "string" ? body : JSON.stringify(body));
 }
 
+function escapeXml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
 
@@ -151,6 +158,34 @@ const server = createServer((req, res) => {
         content: `Snippet ${i + 1} about "${query}"`,
       }));
       send(res, 200, { query, results });
+    });
+    return;
+  }
+
+  if (
+    req.method === "GET" &&
+    url.pathname === "/rss/search"
+  ) {
+    // Fake Google News RSS feed (web-search E2E checks). Echoes the query
+    // into item titles so tests can assert; shape matches real Google News.
+    const query = url.searchParams.get("q") ?? "";
+    const items = Array.from({ length: 5 }, (_, i) => {
+      const title = `Mock news ${i + 1} about: ${query}`;
+      const link = `https://news.example.com/article/${i + 1}?q=${encodeURIComponent(query)}`;
+      return `<item><title>${escapeXml(title)}</title><link>${link}</link><pubDate>Tue, 22 Dec 2026 12:00:00 GMT</pubDate><source>Mock Press ${i + 1}</source><description>&lt;a href="${link}"&gt;Read more&lt;/a&gt;</description></item>`;
+    }).join("");
+    send(res, 200, `<?xml version="1.0" encoding="UTF-8"?><rss><channel>${items}</channel></rss>`, {
+      "content-type": "application/rss+xml; charset=utf-8",
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/html/") {
+    // Fake DuckDuckGo bot-challenge page (AC-4b): the real DDG HTML endpoint
+    // answers scraping with HTTP 202 + this challenge. The server must fail
+    // loudly instead of returning empty results.
+    send(res, 202, `<!DOCTYPE html><html><body><div class="challenge">Unfortunately, bots use DuckDuckGo too. Please complete the following challenge to confirm this search was made by a human.</div></body></html>`, {
+      "content-type": "text/html; charset=utf-8",
     });
     return;
   }

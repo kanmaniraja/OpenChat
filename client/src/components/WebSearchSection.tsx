@@ -35,7 +35,13 @@ const PROVIDERS: Array<{
   {
     value: "duckduckgo",
     label: "DuckDuckGo (fallback)",
-    hint: "No key needed; scrapes the HTML endpoint best-effort.",
+    hint: "No key needed; scrapes the HTML endpoint best-effort (may hit bot challenges).",
+    needsKey: false,
+  },
+  {
+    value: "google_news",
+    label: "Google News (keyless)",
+    hint: "No key needed; real headlines via Google News RSS — best for news/current-events queries.",
     needsKey: false,
   },
 ];
@@ -210,7 +216,9 @@ export default function WebSearchSection({
               ? "http://localhost:8888"
               : provider === "duckduckgo"
                 ? "https://html.duckduckgo.com"
-                : "https://api.example.com (proxy)"
+                : provider === "google_news"
+                  ? "https://news.google.com (default)"
+                  : "https://api.example.com (proxy)"
           }
           className={inputClass}
           aria-label="Search base URL"

@@ -18,7 +18,7 @@
 - Enums: `ProviderType` (openai, anthropic, google, ollama,
   openai_compatible — the API-facing name is "openai-compatible"; enum values
   cannot contain dashes), `SearchProvider` (tavily, brave, searxng,
-  duckduckgo), `AttachmentKind` (text, image).
+  duckduckgo, google_news), `AttachmentKind` (text, image).
 
 ## Current models (Implemented)
 

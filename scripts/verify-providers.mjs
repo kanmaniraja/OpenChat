@@ -508,7 +508,7 @@ async function main() {
     const initial = await fetch(`${API}/api/settings/search`).then((r) => r.json());
     assert(
       "GET /api/settings/search returns settings shape",
-      ["tavily", "brave", "searxng", "duckduckgo"].includes(initial.provider) &&
+      ["tavily", "brave", "searxng", "duckduckgo", "google_news"].includes(initial.provider) &&
         typeof initial.configured === "boolean" &&
         typeof initial.maxResults === "number",
       JSON.stringify(initial),
@@ -663,6 +663,42 @@ async function main() {
       "chat webSearchEnabled while unconfigured -> 400",
       res.status === 400,
       `status ${res.status}`,
+    );
+  }
+
+  // 20b. google_news provider: RSS parsed into normalized SearchResults
+  //       (mock-openai serves a fake Google News feed at /rss/search)
+  {
+    const res = await fetch(`${API}/api/settings/search/test`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "google_news", baseUrl: MOCK_URL, maxResults: 5 }),
+    });
+    const body = await res.json();
+    const first = body.results?.[0] ?? {};
+    assert(
+      "google_news provider normalizes RSS results",
+      body.ok === true &&
+        body.count === 5 &&
+        first.title?.includes("openchat web search test") &&
+        first.url?.startsWith("https://news.example.com/") &&
+        /Mock Press 1 —/.test(first.snippet ?? ""),
+      JSON.stringify(body).slice(0, 160),
+    );
+  }
+
+  // 20c. DuckDuckGo bot-challenge page -> loud, actionable error (spec-05 AC-4b)
+  {
+    const res = await fetch(`${API}/api/settings/search/test`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "duckduckgo", baseUrl: MOCK_URL }),
+    });
+    const body = await res.json();
+    assert(
+      "DDG challenge page fails loudly with guidance",
+      body.ok === false && /bot-challenge/i.test(body.error ?? ""),
+      JSON.stringify(body).slice(0, 160),
     );
   }
 

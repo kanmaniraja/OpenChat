@@ -265,7 +265,12 @@ export function attachmentUrl(id: string): string {
 
 /* ------------------------------ web search ------------------------------- */
 
-export type SearchProviderName = "tavily" | "brave" | "searxng" | "duckduckgo";
+export type SearchProviderName =
+  | "tavily"
+  | "brave"
+  | "searxng"
+  | "duckduckgo"
+  | "google_news";
 
 export interface SearchSettingsDto {
   provider: SearchProviderName;
